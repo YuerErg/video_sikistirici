@@ -42,7 +42,7 @@ x265() { # klasör, ek ayarlar
 }
 # HDR videolar 10 bittir; iki derinlik tek kitaplıkta birleşir.
 x265 b10 -DHIGH_BIT_DEPTH=ON -DEXPORT_C_API=OFF
-x265 b8 -DLINKED_10BIT=ON
+x265 b8 -DEXTRA_LIB=x265_main10 -DLINKED_10BIT=ON
 P=$IS/kur; mkdir -p "$P/lib/pkgconfig" "$P/include"
 cp b8/libx265.a "$P/lib/libx265_main.a"; cp b10/libx265.a "$P/lib/libx265_main10.a"
 rm -f "$P/lib/libx265.a"

@@ -1,4 +1,4 @@
-package com.yuererg.videosikistirici.ui
+package com.yuererg.videokucultucu.ui
 
 import android.Manifest.permission
 import android.content.Context
@@ -52,11 +52,11 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.yuererg.videosikistirici.AppViewModel
-import com.yuererg.videosikistirici.R
-import com.yuererg.videosikistirici.Screen
-import com.yuererg.videosikistirici.core.JobState
-import com.yuererg.videosikistirici.core.Jobs
+import com.yuererg.videokucultucu.AppViewModel
+import com.yuererg.videokucultucu.R
+import com.yuererg.videokucultucu.Screen
+import com.yuererg.videokucultucu.core.JobState
+import com.yuererg.videokucultucu.core.Jobs
 
 enum class Access { NONE, PARTIAL, FULL }
 
@@ -97,6 +97,7 @@ fun App(model: AppViewModel) {
     var blocked by rememberSaveable { mutableStateOf(false) }
     val jobs by Jobs.list.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
+    val historyState = rememberLazyListState()
 
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         access = context.access()
@@ -125,14 +126,14 @@ fun App(model: AppViewModel) {
         AnimatedContent(
             targetState = model.screen,
             transitionSpec = {
-                val forward = targetState != Screen.Library
+                val forward = targetState != Screen.Home
                 val dir = if (forward) 1 else -1
                 (slideInHorizontally { it / 8 * dir } + fadeIn()) togetherWith (slideOutHorizontally { -it / 8 * dir } + fadeOut())
             },
             label = "ekran",
         ) { screen ->
             when (screen) {
-                Screen.Library -> LibraryScreen(model, listState, jobs, access == Access.PARTIAL, ask)
+                Screen.Home -> HomeScreen(model, listState, historyState, jobs, access == Access.PARTIAL, ask)
                 is Screen.Detail -> DetailScreen(model, screen.video)
                 Screen.JobList -> JobsScreen(model, jobs)
                 is Screen.Player -> PlayerScreen(screen.uri, screen.title, model::back)

@@ -7,6 +7,7 @@ import xml.etree.ElementTree as ET
 
 APK, OUT = sys.argv[1:3]
 PKG = "com.yuererg.videosikistirici"
+ACTIVITY = f"{PKG}/com.yuererg.videokucultucu.MainActivity"
 step = 0
 
 
@@ -72,7 +73,7 @@ def back():
 for s in ("window_animation_scale", "transition_animation_scale"):
     adb("shell", "settings", "put", "global", s, "0")
 print(adb("install", "-r", APK))
-adb("shell", "am", "start", "-n", f"{PKG}/.MainActivity")
+adb("shell", "am", "start", "-n", ACTIVITY)
 expect("Videolara izin ver")
 shot("izin")
 tap("Videolara izin ver")
@@ -124,7 +125,7 @@ adb("shell", "cmd", "statusbar", "expand-notifications")
 time.sleep(2)
 shot("bildirim")
 adb("shell", "cmd", "statusbar", "collapse")
-adb("shell", "am", "start", "-n", f"{PKG}/.MainActivity")
+adb("shell", "am", "start", "-n", ACTIVITY)
 time.sleep(2)
 # Üstteki kuyruktaki iş; ikinci "İptal" düğmesi çalışan işe ait.
 cancels = [n for n in nodes() if n.get("content-desc") == "İptal"]
@@ -154,7 +155,7 @@ tap("dikey_720p60")
 expect("Kalite kayıpsız")
 time.sleep(2)
 shot("koyu-dikey")
-print(adb("shell", "ls", "-l", "/sdcard/Movies/VideoSikistirici", "/sdcard/Music/VideoSikistirici", "/sdcard/DCIM/Camera"))
+print(adb("shell", "ls", "-l", "/sdcard/Movies/VideoKucultucu", "/sdcard/Music/VideoKucultucu", "/sdcard/DCIM/Camera"))
 crash = [l for l in adb("logcat", "-d", "-b", "crash").splitlines() if PKG in l]
 if crash:
     sys.exit("ÇÖKME:\n" + "\n".join(crash))

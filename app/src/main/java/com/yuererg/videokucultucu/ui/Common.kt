@@ -1,4 +1,4 @@
-package com.yuererg.videosikistirici.ui
+package com.yuererg.videokucultucu.ui
 
 import android.graphics.Bitmap
 import android.net.Uri
@@ -29,8 +29,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.yuererg.videosikistirici.R
-import com.yuererg.videosikistirici.data.Thumbnails
+import com.yuererg.videokucultucu.R
+import com.yuererg.videokucultucu.data.Thumbnails
 
 @Composable
 fun Thumbnail(uri: Uri, modifier: Modifier = Modifier) {

@@ -1,7 +1,5 @@
-package com.yuererg.videosikistirici.ui
+package com.yuererg.videokucultucu.ui
 
-import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
@@ -40,18 +38,20 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.yuererg.videosikistirici.AppViewModel
-import com.yuererg.videosikistirici.R
-import com.yuererg.videosikistirici.core.Job
-import com.yuererg.videosikistirici.core.JobState
-import com.yuererg.videosikistirici.core.Jobs
-import com.yuererg.videosikistirici.core.Preset
-import com.yuererg.videosikistirici.core.formatDuration
-import com.yuererg.videosikistirici.core.formatSize
+import com.yuererg.videokucultucu.AppViewModel
+import com.yuererg.videokucultucu.R
+import com.yuererg.videokucultucu.core.Job
+import com.yuererg.videokucultucu.core.JobState
+import com.yuererg.videokucultucu.core.Jobs
+import com.yuererg.videokucultucu.core.Preset
+import com.yuererg.videokucultucu.core.formatDuration
+import com.yuererg.videokucultucu.core.formatSize
+import com.yuererg.videokucultucu.data.OutputItem
 
 @Composable
 fun JobsScreen(model: AppViewModel, jobs: List<Job>) {
     val context = LocalContext.current
+    val deleteOriginal = rememberDeleteOriginal(model::refresh)
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         TopBar("İşlemler", model::back) {
             if (jobs.any { it.state.finished }) TextButton(Jobs::clearFinished) {
@@ -59,7 +59,7 @@ fun JobsScreen(model: AppViewModel, jobs: List<Job>) {
             }
         }
         if (jobs.isEmpty()) Text(
-            "Henüz işlem yok. Listeden bir video seçip sıkıştırmaya başlayabilirsin.",
+            "Henüz işlem yok. Listeden bir video seçip küçültmeye başlayabilirsin.",
             Modifier.padding(24.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         LazyColumn(
@@ -68,32 +68,33 @@ fun JobsScreen(model: AppViewModel, jobs: List<Job>) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(jobs, key = { it.id }) { job ->
+                val done = job.state as? JobState.Done
+                val output = done?.let { d ->
+                    model.outputs.find { it.audio == (job.plan.preset == Preset.AUDIO) && it.uri.lastPathSegment == d.uri.lastPathSegment }
+                }
                 JobCard(
-                    job, Modifier.animateItem(),
+                    job, output, Modifier.animateItem(),
                     onCancel = { Jobs.cancel(context, job.id) },
                     onPlay = { model.play(it, job.video.name) },
-                    onShare = { context.share(it, job.plan.preset == Preset.AUDIO) },
+                    onShare = { context.shareMedia(it, job.plan.preset == Preset.AUDIO) },
+                    onDeleteOriginal = { output?.let(deleteOriginal) },
                 )
             }
         }
     }
 }
 
-private fun Context.share(uri: Uri, audio: Boolean) {
-    val send = Intent(Intent.ACTION_SEND)
-        .setType(if (audio) "audio/mp4" else "video/mp4")
-        .putExtra(Intent.EXTRA_STREAM, uri)
-        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    startActivity(Intent.createChooser(send, "Paylaş"))
-}
-
 @Composable
-private fun JobCard(job: Job, modifier: Modifier, onCancel: () -> Unit, onPlay: (Uri) -> Unit, onShare: (Uri) -> Unit) {
+private fun JobCard(
+    job: Job, output: OutputItem?, modifier: Modifier,
+    onCancel: () -> Unit, onPlay: (Uri) -> Unit, onShare: (Uri) -> Unit, onDeleteOriginal: () -> Unit,
+) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.padding(16.dp).animateContentSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Thumbnail(job.video.uri, Modifier.size(64.dp, 48.dp))
+                // Orijinal silinse de küçük resim kalsın diye biten işte yeni dosya kullanılır.
+                Thumbnail(output?.takeIf { !it.audio }?.uri ?: job.video.uri, Modifier.size(64.dp, 48.dp))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(job.video.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
@@ -118,9 +119,15 @@ private fun JobCard(job: Job, modifier: Modifier, onCancel: () -> Unit, onPlay: 
                             ButtonLabel(R.drawable.ic_play, "Oynat")
                         }
                     }
+                    if (output?.canDeleteOriginal == true) {
+                        DeleteOriginalButton(job.source.sizeBytes, onDeleteOriginal, Modifier.fillMaxWidth().padding(top = 10.dp))
+                    } else if (output?.record != null && !output.audio) {
+                        Spacer(Modifier.height(12.dp))
+                        Status(R.drawable.ic_delete, "Orijinal video artık telefonda yok", muted)
+                    }
                 }
                 JobState.NoGain -> Status(
-                    R.drawable.ic_done, "Video zaten iyi sıkıştırılmış. Yeni dosya daha küçük çıkmadığı için kaydedilmedi.", muted,
+                    R.drawable.ic_done, "Video zaten yeterince küçük. Yeni dosya daha küçük çıkmadığı için kaydedilmedi.", muted,
                 )
                 is JobState.Failed -> Status(R.drawable.ic_error, s.message, MaterialTheme.colorScheme.error)
                 JobState.Cancelled -> Status(R.drawable.ic_close, "İptal edildi", muted)

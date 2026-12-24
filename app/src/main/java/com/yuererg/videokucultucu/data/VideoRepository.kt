@@ -1,4 +1,4 @@
-package com.yuererg.videosikistirici.data
+package com.yuererg.videokucultucu.data
 
 import android.content.ContentUris
 import android.content.Context
@@ -8,7 +8,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.util.Log
-import com.yuererg.videosikistirici.core.OutputStore
+import com.yuererg.videokucultucu.core.OutputStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -26,7 +26,8 @@ data class Video(
     val takenAtMs: Long,
     val path: String?,
 ) {
-    val isOutput get() = folder == OutputStore.FOLDER
+    /** Bu uygulamanın kaydettiği dosya mı? */
+    val isOutput get() = (path?.let { File(it).parentFile?.name } ?: folder) in OutputStore.FOLDERS
 }
 
 class VideoRepository(private val context: Context) {
@@ -89,7 +90,7 @@ class VideoRepository(private val context: Context) {
                     if (f.isDirectory) {
                         // Diğer uygulamaların özel alanları okunamaz; çöp kutusu da listelenmez.
                         val private = dir.name == "Android" && f.name in setOf("data", "obb")
-                        if (!private && !f.name.startsWith(".Trash")) stack.addLast(f)
+                        if (!private && !f.name.startsWith(".Trash") && f.name !in OutputStore.FOLDERS) stack.addLast(f)
                     } else if (f.extension.lowercase() in EXTENSIONS && !f.name.startsWith(".trashed") &&
                         !f.name.startsWith(".pending") && f.path !in knownPaths && f.length() > 0
                     ) {

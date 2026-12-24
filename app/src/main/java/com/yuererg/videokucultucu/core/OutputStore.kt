@@ -1,4 +1,4 @@
-package com.yuererg.videosikistirici.core
+package com.yuererg.videokucultucu.core
 
 import android.content.ContentValues
 import android.content.Context
@@ -15,7 +15,7 @@ import java.io.File
 import java.io.IOException
 import kotlin.coroutines.resume
 
-/** Biten dosyayı galeriye taşır: videolar Movies/VideoSikistirici, sesler Music/VideoSikistirici. */
+/** Biten dosyayı galeriye taşır: videolar Movies/VideoKucultucu, sesler Music/VideoKucultucu. */
 class OutputStore(private val context: Context) {
 
     private val tempDir = File(context.externalCacheDir ?: context.cacheDir, "isler")
@@ -85,6 +85,9 @@ class OutputStore(private val context: Context) {
     }
 
     companion object {
-        const val FOLDER = "VideoSikistirici"
+        const val FOLDER = "VideoKucultucu"
+
+        /** Uygulamanın yazdığı bütün klasörler; ikincisi eski adıyla kaydedilmiş dosyalar için. */
+        val FOLDERS = setOf(FOLDER, "VideoSikistirici")
     }
 }

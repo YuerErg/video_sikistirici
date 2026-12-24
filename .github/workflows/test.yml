@@ -1,8 +1,6 @@
 name: Emülatörde test
 
 on:
-  push:
-    branches: [ gelistirme ]
   workflow_dispatch:
 
 permissions:

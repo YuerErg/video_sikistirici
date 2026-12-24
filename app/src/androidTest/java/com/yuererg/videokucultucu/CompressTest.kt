@@ -1,17 +1,17 @@
-package com.yuererg.videosikistirici
+package com.yuererg.videokucultucu
 
 import android.net.Uri
 import android.os.Build
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.yuererg.videosikistirici.core.Compressor
-import com.yuererg.videosikistirici.core.PlanResult
-import com.yuererg.videosikistirici.core.Planner
-import com.yuererg.videosikistirici.core.Preset
-import com.yuererg.videosikistirici.core.Probe
-import com.yuererg.videosikistirici.data.Video
-import com.yuererg.videosikistirici.data.VideoRepository
+import com.yuererg.videokucultucu.core.Compressor
+import com.yuererg.videokucultucu.core.PlanResult
+import com.yuererg.videokucultucu.core.Planner
+import com.yuererg.videokucultucu.core.Preset
+import com.yuererg.videokucultucu.core.Probe
+import com.yuererg.videokucultucu.data.Video
+import com.yuererg.videokucultucu.data.VideoRepository
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

@@ -1,4 +1,4 @@
-package com.yuererg.videosikistirici.ui
+package com.yuererg.videokucultucu.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -35,17 +35,17 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.yuererg.videosikistirici.AppViewModel
-import com.yuererg.videosikistirici.Options
-import com.yuererg.videosikistirici.R
-import com.yuererg.videosikistirici.core.Plan
-import com.yuererg.videosikistirici.core.PlanResult
-import com.yuererg.videosikistirici.core.Preset
-import com.yuererg.videosikistirici.core.SourceInfo
-import com.yuererg.videosikistirici.core.formatDuration
-import com.yuererg.videosikistirici.core.formatResolution
-import com.yuererg.videosikistirici.core.formatSize
-import com.yuererg.videosikistirici.data.Video
+import com.yuererg.videokucultucu.AppViewModel
+import com.yuererg.videokucultucu.Options
+import com.yuererg.videokucultucu.R
+import com.yuererg.videokucultucu.core.Plan
+import com.yuererg.videokucultucu.core.PlanResult
+import com.yuererg.videokucultucu.core.Preset
+import com.yuererg.videokucultucu.core.SourceInfo
+import com.yuererg.videokucultucu.core.formatDuration
+import com.yuererg.videokucultucu.core.formatResolution
+import com.yuererg.videokucultucu.core.formatSize
+import com.yuererg.videokucultucu.data.Video
 import kotlin.math.roundToInt
 
 @Composable
@@ -145,7 +145,7 @@ private fun OptionList(options: Options, onStart: (SourceInfo, Plan) -> Unit) {
             options.plans.getValue(Preset.AUDIO), src, start,
         )
         Text(
-            "Orijinal video olduğu gibi kalır. Boyutlar tahminidir.",
+            "Orijinal video sen silmedikçe kalır. Boyutlar tahminidir.",
             Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -163,7 +163,7 @@ private fun Option(icon: Int, title: String, body: String, result: PlanResult, s
             icon, title,
             when {
                 result is PlanResult.Impossible -> result.reason
-                plan?.lowGain == true && plan.preset != Preset.AUDIO -> "Bu video zaten iyi sıkıştırılmış, kazanç az olur"
+                plan?.lowGain == true && plan.preset != Preset.AUDIO -> "Bu video zaten küçük, kazanç az olur"
                 else -> body
             },
             plan?.let { it to src },

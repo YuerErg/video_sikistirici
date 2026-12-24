@@ -1,4 +1,4 @@
-package com.yuererg.videosikistirici.core
+package com.yuererg.videokucultucu.core
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -7,15 +7,19 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.OpenableColumns
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.media3.transformer.ExportException
-import com.yuererg.videosikistirici.MainActivity
-import com.yuererg.videosikistirici.R
+import com.yuererg.videokucultucu.MainActivity
+import com.yuererg.videokucultucu.R
+import com.yuererg.videokucultucu.data.History
+import com.yuererg.videokucultucu.data.Record
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,9 +46,9 @@ class CompressService : Service() {
     override fun onCreate() {
         super.onCreate()
         wakeLock = getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "VideoSikistirici:is")
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "VideoKucultucu:is")
         notifications.createNotificationChannel(
-            NotificationChannel(CHANNEL_PROGRESS, "Sıkıştırma ilerlemesi", NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(CHANNEL_PROGRESS, "Küçültme ilerlemesi", NotificationManager.IMPORTANCE_LOW)
         )
         notifications.createNotificationChannel(
             NotificationChannel(CHANNEL_DONE, "Biten işlemler", NotificationManager.IMPORTANCE_DEFAULT)
@@ -114,7 +118,9 @@ class CompressService : Service() {
             val size = temp.length()
             if (!audio && size >= job.source.sizeBytes) JobState.NoGain
             else withContext(NonCancellable) {
-                JobState.Done(store.publish(temp, name, audio, job.video.takenAtMs), size)
+                val uri = store.publish(temp, name, audio, job.video.takenAtMs)
+                remember(job, uri, size)
+                JobState.Done(uri, size)
             }
         } catch (e: CancellationException) {
             JobState.Cancelled
@@ -126,6 +132,21 @@ class CompressService : Service() {
         }
         Jobs.set(job.id, state)
         notifyResult(job, state)
+    }
+
+    /** Çıktı ile orijinali eşleştirir. Kayıt yazılamazsa dosya yine geçerlidir, yalnızca silme önerilmez. */
+    private suspend fun remember(job: Job, uri: Uri, size: Long) = withContext(Dispatchers.IO) {
+        runCatching {
+            val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: return@withContext
+            History.add(
+                applicationContext,
+                Record(
+                    uri, name, size, job.video.uri, job.video.name, job.source.sizeBytes, job.source.durationMs, job.plan.preset,
+                ),
+            )
+        }.onFailure { Log.e(TAG, "Kayıt yazılamadı", it) }
+        Unit
     }
 
     private fun explain(e: Exception): String = when (e) {
@@ -154,7 +175,7 @@ class CompressService : Service() {
         NotificationCompat.Builder(this, CHANNEL_PROGRESS)
             .setSmallIcon(R.drawable.ic_stat)
             .setContentTitle(title)
-            .setContentText(percent?.let { "Sıkıştırılıyor · %$it" } ?: "Sıkıştırma başlıyor")
+            .setContentText(percent?.let { "Küçültülüyor · %$it" } ?: "Küçültme başlıyor")
             .setProgress(100, percent ?: 0, percent == null)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -177,7 +198,7 @@ class CompressService : Service() {
             is JobState.Done ->
                 if (job.plan.preset == Preset.AUDIO) "Ses kaydedildi · ${formatSize(state.sizeBytes)}"
                 else "${formatSize(job.source.sizeBytes)} → ${formatSize(state.sizeBytes)}"
-            is JobState.NoGain -> "Video zaten iyi sıkıştırılmış, daha küçük olmadı"
+            is JobState.NoGain -> "Video zaten yeterince küçük, yeni dosya kaydedilmedi"
             is JobState.Failed -> state.message
             else -> return
         }

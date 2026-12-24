@@ -1,4 +1,4 @@
-package com.yuererg.videosikistirici.ui
+package com.yuererg.videokucultucu.ui
 
 import android.content.pm.ActivityInfo
 import android.net.Uri
@@ -41,7 +41,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
-import com.yuererg.videosikistirici.R
+import com.yuererg.videokucultucu.R
 
 class PlayerHolder(val player: ExoPlayer) {
     var error by mutableStateOf(false)

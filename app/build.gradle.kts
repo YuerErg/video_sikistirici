@@ -7,15 +7,17 @@ plugins {
 val media3 = "1.11.2"
 
 android {
-    namespace = "com.yuererg.videosikistirici"
+    namespace = "com.yuererg.videokucultucu"
     compileSdk = 36
 
     defaultConfig {
+        // Uygulamanın Android'deki kimliği. Değişirse güncelleme eskisinin üstüne kurulmaz,
+        // telefonda ikinci bir uygulama oluşur; bu yüzden ilk sürümdeki haliyle kalmalı.
         applicationId = "com.yuererg.videosikistirici"
         minSdk = 26
         targetSdk = 34
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "1.0.$versionCode"
+        versionName = "1.1.$versionCode"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

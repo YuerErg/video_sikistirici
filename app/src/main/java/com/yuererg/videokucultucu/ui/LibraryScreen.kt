@@ -1,4 +1,4 @@
-package com.yuererg.videosikistirici.ui
+package com.yuererg.videokucultucu.ui
 
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -43,20 +42,20 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.yuererg.videosikistirici.AppViewModel
-import com.yuererg.videosikistirici.R
-import com.yuererg.videosikistirici.core.Job
-import com.yuererg.videosikistirici.core.JobState
-import com.yuererg.videosikistirici.core.formatDuration
-import com.yuererg.videosikistirici.core.formatResolution
-import com.yuererg.videosikistirici.core.formatSize
-import com.yuererg.videosikistirici.data.Video
-import com.yuererg.videosikistirici.data.VideoRepository
+import com.yuererg.videokucultucu.AppViewModel
+import com.yuererg.videokucultucu.R
+import com.yuererg.videokucultucu.core.Job
+import com.yuererg.videokucultucu.core.JobState
+import com.yuererg.videokucultucu.core.formatDuration
+import com.yuererg.videokucultucu.core.formatResolution
+import com.yuererg.videokucultucu.core.formatSize
+import com.yuererg.videokucultucu.data.Video
+import com.yuererg.videokucultucu.data.VideoRepository
 import kotlin.math.sqrt
 
 @Composable
 fun LibraryScreen(
-    model: AppViewModel, listState: LazyListState, jobs: List<Job>, partial: Boolean, onAskFull: () -> Unit,
+    model: AppViewModel, listState: LazyListState, partial: Boolean, onAskFull: () -> Unit,
 ) {
     val context = LocalContext.current
     val videos = model.videos
@@ -71,7 +70,7 @@ fun LibraryScreen(
         ) {
             LazyColumn(
                 Modifier.fillMaxSize(), state = listState,
-                contentPadding = PaddingValues(bottom = 140.dp),
+                contentPadding = PaddingValues(bottom = 110.dp),
             ) {
                 item(key = "ozet") { Summary(videos, model.scanning) }
                 if (partial) item(key = "kismi") {
@@ -97,7 +96,6 @@ fun LibraryScreen(
                 }
             }
         }
-        JobsBar(jobs, Modifier.align(Alignment.BottomCenter), model::openJobs)
     }
 }
 
@@ -162,7 +160,7 @@ private fun VideoRow(video: Video, max: Long, onClick: () -> Unit) {
             Text(
                 listOfNotNull(
                     formatResolution(video.width, video.height),
-                    if (video.isOutput) "Sıkıştırılmış" else video.folder,
+                    video.folder,
                 ).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -192,12 +190,12 @@ private fun Notice(icon: Int, title: String, body: String, onClick: () -> Unit) 
 
 /** İş varken alttan çıkan çubuk; İşlemler ekranını açar. */
 @Composable
-private fun JobsBar(jobs: List<Job>, modifier: Modifier, onClick: () -> Unit) {
+fun JobsBar(jobs: List<Job>, modifier: Modifier, onClick: () -> Unit) {
     val running = jobs.find { it.state is JobState.Running }
     val waiting = jobs.count { it.state is JobState.Queued }
     AnimatedVisibility(jobs.isNotEmpty(), modifier) {
         Surface(
-            onClick, Modifier.navigationBarsPadding().padding(16.dp).fillMaxWidth(),
+            onClick, Modifier.padding(16.dp).fillMaxWidth(),
             shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primary, shadowElevation = 6.dp,
         ) {
             Row(Modifier.padding(horizontal = 18.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -206,7 +204,7 @@ private fun JobsBar(jobs: List<Job>, modifier: Modifier, onClick: () -> Unit) {
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        if (running != null) "Sıkıştırılıyor" + (if (waiting > 0) " · $waiting sırada" else "") else "İşlemler",
+                        if (running != null) "Küçültülüyor" + (if (waiting > 0) " · $waiting sırada" else "") else "İşlemler",
                         style = MaterialTheme.typography.titleSmall,
                     )
                     Text(

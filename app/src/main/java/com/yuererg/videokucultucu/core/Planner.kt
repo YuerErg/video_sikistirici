@@ -1,4 +1,4 @@
-package com.yuererg.videosikistirici.core
+package com.yuererg.videokucultucu.core
 
 import kotlin.math.min
 import kotlin.math.pow

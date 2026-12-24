@@ -1,12 +1,14 @@
-package com.yuererg.videosikistirici
+package com.yuererg.videokucultucu
 
-import com.yuererg.videosikistirici.core.Codec
-import com.yuererg.videosikistirici.core.Plan
-import com.yuererg.videosikistirici.core.PlanResult
-import com.yuererg.videosikistirici.core.Planner
-import com.yuererg.videosikistirici.core.Preset
-import com.yuererg.videosikistirici.core.SourceInfo
+import com.yuererg.videokucultucu.core.Codec
+import com.yuererg.videokucultucu.core.Plan
+import com.yuererg.videokucultucu.core.PlanResult
+import com.yuererg.videokucultucu.core.Planner
+import com.yuererg.videokucultucu.core.Preset
+import com.yuererg.videokucultucu.core.SourceInfo
 import org.junit.Assert.assertEquals
+import com.yuererg.videokucultucu.data.History
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -59,6 +61,15 @@ class PlannerTest {
             val s = source(60, 1280, 720, mbps = mbps, mime = mime)
             for (p in Preset.entries - Preset.AUDIO) assertTrue("$mbps $mime $p", plan(s, p).videoBitrate <= s.videoBitrate)
         }
+    }
+
+    @Test fun `eksik cikti varken orijinal silinmez`() {
+        assertTrue(History.coversWhole(60_000, 59_950))
+        assertTrue(History.coversWhole(3_600_000, 3_590_000))
+        assertFalse(History.coversWhole(60_000, 45_000))
+        assertFalse(History.coversWhole(3_600_000, 3_000_000))
+        assertFalse(History.coversWhole(60_000, 0))
+        assertFalse(History.coversWhole(0, 60_000))
     }
 
     @Test fun `ses secenegi`() {

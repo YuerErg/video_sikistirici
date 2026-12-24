@@ -1,4 +1,4 @@
-package com.yuererg.videosikistirici.core
+package com.yuererg.videokucultucu.core
 
 import java.util.Locale
 

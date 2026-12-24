@@ -1,4 +1,4 @@
-package com.yuererg.videosikistirici
+package com.yuererg.videokucultucu
 
 import android.content.Intent
 import android.os.Bundle
@@ -6,8 +6,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import com.yuererg.videosikistirici.ui.App
-import com.yuererg.videosikistirici.ui.AppTheme
+import com.yuererg.videokucultucu.ui.App
+import com.yuererg.videokucultucu.ui.AppTheme
 
 class MainActivity : ComponentActivity() {
     private val model: AppViewModel by viewModels()

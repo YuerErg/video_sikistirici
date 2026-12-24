@@ -1,4 +1,4 @@
-package com.yuererg.videosikistirici.data
+package com.yuererg.videokucultucu.data
 
 import android.content.ContentUris
 import android.content.Context

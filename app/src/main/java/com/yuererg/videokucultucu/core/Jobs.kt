@@ -1,10 +1,10 @@
-package com.yuererg.videosikistirici.core
+package com.yuererg.videokucultucu.core
 
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.core.content.ContextCompat
-import com.yuererg.videosikistirici.data.Video
+import com.yuererg.videokucultucu.data.Video
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update

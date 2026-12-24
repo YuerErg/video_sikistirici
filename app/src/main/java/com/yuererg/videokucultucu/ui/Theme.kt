@@ -1,4 +1,4 @@
-package com.yuererg.videosikistirici.ui
+package com.yuererg.videokucultucu.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,7 +17,7 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.yuererg.videosikistirici.R
+import com.yuererg.videokucultucu.R
 
 private fun manrope(weight: FontWeight) = Font(
     R.font.manrope, weight, variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)),
@@ -49,6 +49,8 @@ private val light = lightColorScheme(
     onPrimary = Color.White,
     primaryContainer = Color(0xFFCBEBD9),
     onPrimaryContainer = Color(0xFF05311F),
+    secondaryContainer = Color(0xFFDCE9E0),
+    onSecondaryContainer = Color(0xFF16281E),
     background = Color(0xFFF3F6F2),
     onBackground = Color(0xFF141B17),
     surface = Color(0xFFF3F6F2),
@@ -65,6 +67,8 @@ private val dark = darkColorScheme(
     onPrimary = Color(0xFF00301C),
     primaryContainer = Color(0xFF14432E),
     onPrimaryContainer = Color(0xFFC6F3DA),
+    secondaryContainer = Color(0xFF263A2F),
+    onSecondaryContainer = Color(0xFFD3E8DB),
     background = Color(0xFF0E1310),
     onBackground = Color(0xFFE6ECE7),
     surface = Color(0xFF0E1310),

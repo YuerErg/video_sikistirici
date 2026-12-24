@@ -10,6 +10,6 @@ for b in yuv420p yuv420p10le; do
     -c:v libx265 -preset slow -crf 22 -tag:v hvc1 -c:a copy -f mp4 "$T/o-$b.mp4"
   ffprobe -v error -count_frames -show_entries stream=codec_name,pix_fmt,nb_read_frames -of csv=p=0 "$T/o-$b.mp4"
   ffprobe -v error -select_streams v -count_frames -show_entries stream=codec_name,pix_fmt,nb_read_frames -of csv=p=0 "$T/o-$b.mp4" | grep -q "^hevc,$b,30"
-  ffmpeg -v error -i "$T/$b.mp4" -i "$T/o-$b.mp4" -lavfi '[0:v][1:v]ssim=stats_file=-' -f null - | awk '{split($6,a,":"); s+=a[2]; n++} END {print "SSIM", s/n; exit !(s/n > 0.97)}'
+  ffmpeg -v error -i "$T/$b.mp4" -i "$T/o-$b.mp4" -lavfi '[0:v][1:v]ssim=stats_file=-' -f null - | awk '{split($5,a,":"); s+=a[2]; n++} END {print "SSIM", s/n; exit !(s/n > 0.97)}'
 done
 echo "$ABI programı çalışıyor"

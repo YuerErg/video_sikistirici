@@ -26,8 +26,24 @@ jobs:
         with:
           gradle-version: 8.13
 
+      - name: FFmpeg + x265 önbelleği
+        id: native
+        uses: actions/cache@v4
+        with:
+          path: app/src/main/jniLibs/arm64-v8a
+          key: native-arm64-v8a-${{ hashFiles('native/*.sh') }}
+
+      - name: FFmpeg + x265 derle
+        if: steps.native.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq nasm ninja-build pkg-config ffmpeg qemu-user-static >/dev/null
+          native/derle.sh arm64-v8a
+          native/dene.sh arm64-v8a
+
       - name: Birim testleri ve APK
         run: |
+          test -x app/src/main/jniLibs/arm64-v8a/libffmpeg.so
           gradle testDebugUnitTest assembleRelease
           cp app/build/outputs/apk/release/app-release.apk VideoKucultucu.apk
 
@@ -41,6 +57,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v1.1.${{ github.run_number }}" VideoKucultucu.apk \
-            --target "$GITHUB_SHA" --title "Video Küçültücü 1.1.${{ github.run_number }}" \
+          gh release create "v1.2.${{ github.run_number }}" VideoKucultucu.apk \
+            --target "$GITHUB_SHA" --title "Video Küçültücü 1.2.${{ github.run_number }}" \
             --notes "Telefonda VideoKucultucu.apk dosyasına dokunup kur."

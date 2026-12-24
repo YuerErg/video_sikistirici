@@ -72,6 +72,17 @@ class PlannerTest {
         assertFalse(History.coversWhole(0, 60_000))
     }
 
+    @Test fun `en iyi secenek her zaman orijinalden kucuk ust sinir koyar`() {
+        for (s in listOf(source(60), source(5), source(60, 3840, 2160, mbps = 45.0), source(60, mbps = 1.0, mime = "video/hevc"))) {
+            val p = plan(s, Preset.BEST)
+            assertTrue(p.estimatedBytes < s.sizeBytes)
+            assertEquals(22, p.crf)
+        }
+        assertEquals("slow", plan(source(60), Preset.BEST).x265Speed)
+        assertEquals("medium", plan(source(60, 2160, 3840), Preset.BEST).x265Speed)
+        assertTrue(Planner.plan(source(60).copy(dolbyOnlyColors = true), Preset.BEST) is PlanResult.Impossible)
+    }
+
     @Test fun `ses secenegi`() {
         assertNull("AAC kopyalanır", plan(source(60), Preset.AUDIO).audioBitrate)
         assertEquals(192_000, plan(source(60, audio = "audio/opus"), Preset.AUDIO).audioBitrate)

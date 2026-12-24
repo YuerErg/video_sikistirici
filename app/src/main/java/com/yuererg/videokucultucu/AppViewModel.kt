@@ -16,6 +16,7 @@ import com.yuererg.videokucultucu.core.Planner
 import com.yuererg.videokucultucu.core.Preset
 import com.yuererg.videokucultucu.core.Probe
 import com.yuererg.videokucultucu.core.SourceInfo
+import com.yuererg.videokucultucu.core.X265
 import com.yuererg.videokucultucu.data.History
 import com.yuererg.videokucultucu.data.OutputItem
 import com.yuererg.videokucultucu.data.Video
@@ -97,7 +98,12 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                 runCatching {
                     val source = Probe.read(app, video.uri)
                     val codec = if (source.videoMime == null) Codec.AVC else Probe.optimalCodec(source)
-                    Options(source, Preset.entries.associateWith { Planner.plan(source, it, codec) })
+                    val plans = Preset.entries.associateWith { Planner.plan(source, it, codec) }
+                    Options(
+                        source,
+                        if (X265.available(app)) plans
+                        else plans + (Preset.BEST to PlanResult.Impossible("Yalnızca 64 bit telefonlarda çalışır")),
+                    )
                 }
             }
             if ((screen as? Screen.Detail)?.video == video) options = result

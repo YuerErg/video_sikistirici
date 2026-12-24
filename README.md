@@ -17,6 +17,7 @@ Android 8.0 ve üstü gerekir.
 | WhatsApp'a uygun | Dosyayı 100 MB ya da 64 MB altına indirir (H.264). Çözünürlük videonun uzunluğuna göre seçilir, en fazla 720p. |
 | 720p | Kısa kenarı 720 piksele indirir (H.264). |
 | Kalite kayıpsız | Çözünürlük ve kare hızı aynı kalır, H.265 ile yeniden kodlanır. Fark gözle seçilmez ama işlem matematiksel olarak kayıpsız değildir. |
+| En iyi sıkıştırma | Çözünürlük ve kare hızı aynı kalır; FFmpeg içindeki x265 ile işlemcide, sabit kalitede (CRF 22) kodlanır. Kalite/boyut oranı en iyisidir ama diğerlerinden kat kat yavaştır. 64 bit telefon gerekir. |
 | Sadece sesi çıkar | Sesi M4A olarak kaydeder. Ses AAC ise yeniden kodlanmadan kopyalanır. |
 
 - Küçültülen videolar `Movies/VideoKucultucu`, sesler `Music/VideoKucultucu` klasörüne kaydedilir.
@@ -31,5 +32,11 @@ Android 8.0 ve üstü gerekir.
 - "Emülatörde test" iş akışı elle başlatılır; Android 14 ve Android 9 emülatörlerinde gerçek videoları küçültür.
 
 `app/sideload.keystore` herkese açık bir imza anahtarıdır; yalnızca yeni sürümün eskisinin üstüne kurulabilmesi içindir. Uygulama mağazaya yüklenecekse gizli bir anahtar kullanılmalıdır.
+
+`native/derle.sh`, FFmpeg ve x265'i resmî kaynak kodlarından derler; sonuç GitHub Actions önbelleğinde tutulur.
+
+## Lisanslar
+
+Uygulama [FFmpeg](https://github.com/FFmpeg/FFmpeg) (n9.0.3) ve [x265](https://github.com/Multicorewareinc/x265) (4.4) programlarını GPL kapsamında içerir (`licenses/GPL-2.0.txt`). Derleme betiği ve kaynak sürümleri `native/derle.sh` içindedir.
 
 Yazı tipi: Manrope (SIL Open Font License, `licenses/Manrope-OFL.txt`).

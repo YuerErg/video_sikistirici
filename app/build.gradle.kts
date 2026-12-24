@@ -17,7 +17,7 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "1.1.$versionCode"
+        versionName = "1.2.$versionCode"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -49,7 +49,14 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+    packaging {
+        resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        jniLibs {
+            // libffmpeg.so çalıştırılabilir bir program: telefonda dosya olarak çıkarılması gerekir.
+            useLegacyPackaging = true
+            keepDebugSymbols += "**/libffmpeg.so"
+        }
+    }
 }
 
 kotlin {

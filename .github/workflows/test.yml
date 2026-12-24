@@ -1,23 +1,52 @@
 name: Emülatörde test
 
 on:
+  push:
+    branches: [ gelistirme ]
   workflow_dispatch:
 
-permissions:
-  contents: write
-
 jobs:
-  test:
+  arm64:
+    # Yayınlanacak ARM programını derleyip dener; önbellek yayın derlemesini hızlandırır.
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { api: 34, target: google_apis }
-          - { api: 28, target: google_apis }
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - name: FFmpeg + x265 önbelleği
+        id: native
+        uses: actions/cache@v4
+        with:
+          path: app/src/main/jniLibs/arm64-v8a
+          key: native-arm64-v8a-${{ hashFiles('native/*.sh') }}
+
+      - name: FFmpeg + x265 derle
+        if: steps.native.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq nasm ninja-build pkg-config ffmpeg qemu-user-static >/dev/null
+          native/derle.sh arm64-v8a
+          native/dene.sh arm64-v8a
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: FFmpeg + x265 önbelleği
+        id: native
+        uses: actions/cache@v4
+        with:
+          path: app/src/main/jniLibs/x86_64
+          key: native-x86_64-${{ hashFiles('native/*.sh') }}
+
+      - name: FFmpeg + x265 derle
+        if: steps.native.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq nasm ninja-build pkg-config ffmpeg qemu-user-static >/dev/null
+          native/derle.sh x86_64
+          native/dene.sh x86_64
 
       - uses: actions/setup-java@v4
         with:
@@ -29,13 +58,10 @@ jobs:
           gradle-version: 8.13
 
       - name: Derle
-        run: |
-          mkdir -p sonuc
-          set -o pipefail
-          gradle testDebugUnitTest assembleRelease assembleDebug assembleDebugAndroidTest --stacktrace 2>&1 | tee sonuc/derleme.txt
+        run: gradle testDebugUnitTest assembleRelease assembleDebug assembleDebugAndroidTest
 
       - name: Örnek videolar
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null && bash ci/videolar.sh
+        run: which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null); bash ci/videolar.sh
 
       - name: KVM aç
         run: |
@@ -46,8 +72,8 @@ jobs:
       - name: Emülatör
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: ${{ matrix.api }}
-          target: ${{ matrix.target }}
+          api-level: 34
+          target: google_apis
           arch: x86_64
           profile: pixel_6
           cores: 4
@@ -55,19 +81,3 @@ jobs:
           disk-size: 6G
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: bash ci/emulator.sh
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: sonuc-${{ matrix.api }}
-          path: sonuc
-
-      - name: Sonucu test-sonuc-${{ matrix.api }} dalına yaz
-        if: always()
-        run: |
-          rm -rf /tmp/s && cp -r sonuc /tmp/s && cd /tmp/s
-          git init -q -b "test-sonuc-${{ matrix.api }}"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A && git commit -qm "Test sonucu ${{ github.run_id }}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD

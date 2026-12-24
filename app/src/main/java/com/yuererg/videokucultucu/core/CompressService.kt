@@ -78,7 +78,7 @@ class CompressService : Service() {
         store.clearTemp()
         while (true) {
             val job = Jobs.next() ?: break
-            wakeLock.acquire(6 * 60 * 60 * 1000L)
+            wakeLock.acquire(24 * 60 * 60 * 1000L)
             val work = scope.launch { process(job) }
             active = job.id to work
             work.join()
@@ -101,20 +101,23 @@ class CompressService : Service() {
             var passStart = SystemClock.elapsedRealtime()
             var lastPass = 1
             var lastShown = -1
-            Compressor(applicationContext).run(job.video.uri, job.source, job.plan, temp, job.video.takenAtMs) { percent, pass ->
+            val report = { exact: Float, pass: Int ->
+                val percent = exact.toInt()
                 val now = SystemClock.elapsedRealtime()
                 if (pass != lastPass) {
                     lastPass = pass
                     passStart = now
                 }
                 val elapsed = now - passStart
-                val left = if (percent >= 3 && elapsed > 3000) elapsed * (100 - percent) / percent / 1000 else null
+                val left = if (exact >= 0.5f && elapsed > 5000) (elapsed * (100 - exact) / exact / 1000).toLong() else null
                 Jobs.set(job.id, JobState.Running(percent, pass, left))
                 if (percent != lastShown) {
                     lastShown = percent
                     notifications.notify(ID_PROGRESS, progressNotification(job.video.name, percent, job.id))
                 }
             }
+            if (job.plan.crf != null) X265(applicationContext).run(job.video, job.source, job.plan, temp) { report(it, 1) }
+            else Compressor(applicationContext).run(job.video.uri, job.source, job.plan, temp, job.video.takenAtMs, report)
             val size = temp.length()
             if (!audio && size >= job.source.sizeBytes) JobState.NoGain
             else withContext(NonCancellable) {
@@ -150,7 +153,7 @@ class CompressService : Service() {
     }
 
     private fun explain(e: Exception): String = when (e) {
-        is SizeLimitException -> e.message!!
+        is SizeLimitException, is X265Exception -> e.message!!
         is ExportException -> when (e.errorCode) {
             ExportException.ERROR_CODE_IO_FILE_NOT_FOUND, ExportException.ERROR_CODE_IO_NO_PERMISSION,
             ExportException.ERROR_CODE_IO_UNSPECIFIED -> "Video dosyası okunamadı"

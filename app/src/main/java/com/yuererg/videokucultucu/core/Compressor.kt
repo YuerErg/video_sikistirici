@@ -39,17 +39,17 @@ class Compressor(private val context: Context) {
 
     /**
      * @param takenAtMs çekim tarihi; çıktıya işlenir ki galeride doğru yerde görünsün (0: bilinmiyor)
-     * @param onProgress (0..100, kaçıncı deneme)
+     * @param onProgress (yüzde, kaçıncı deneme)
      */
     suspend fun run(
         uri: Uri, src: SourceInfo, plan: Plan, output: File, takenAtMs: Long,
-        onProgress: (Int, Int) -> Unit,
+        onProgress: (Float, Int) -> Unit,
     ) {
         var current = plan
         var pass = 1
         while (true) {
             try {
-                export(uri, src, current, output, takenAtMs) { onProgress(it, pass) }
+                export(uri, src, current, output, takenAtMs) { onProgress(it.toFloat(), pass) }
             } catch (e: ExportException) {
                 // Bazı telefonların HEVC kodlayıcısı belli videolarda açılmıyor: H.264 ile bir kez daha dene.
                 if (current.codec != Codec.HEVC || e.errorCode !in ENCODER_ERRORS) throw e

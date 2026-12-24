@@ -16,6 +16,8 @@ data class SourceInfo(
     /** Bilinmiyorsa 0. */
     val audioBitrate: Int,
     val isHdr: Boolean = false,
+    /** Dolby Vision profil 5: FFmpeg renkleri yanlış çözer. */
+    val dolbyOnlyColors: Boolean = false,
 ) {
     val shortSide get() = min(width, height)
     val hasAudio get() = audioMime != null
@@ -27,6 +29,7 @@ enum class Preset(val title: String, val suffix: String) {
     WHATSAPP_64("WhatsApp · 64 MB altı", "whatsapp64"),
     P720("720p", "720p"),
     OPTIMAL("Kalite kayıpsız", "kalite"),
+    BEST("En iyi sıkıştırma", "eniyi"),
     AUDIO("Sadece ses", "ses");
 
     val maxBytes: Long?
@@ -43,6 +46,7 @@ enum class Codec(val mime: String) { AVC("video/avc"), HEVC("video/hevc") }
 data class Plan(
     val preset: Preset,
     val codec: Codec?,
+    /** [crf] doluysa hedef değil üst sınırdır. */
     val videoBitrate: Int,
     /** null: çözünürlük değişmez. */
     val shortSide: Int?,
@@ -53,6 +57,9 @@ data class Plan(
     val estimatedBytes: Long,
     val lowGain: Boolean = false,
     val lowQuality: Boolean = false,
+    /** x265 sabit kalite değeri; küçük sayı daha yüksek kalite. */
+    val crf: Int? = null,
+    val x265Speed: String? = null,
 )
 
 sealed interface PlanResult {
@@ -73,6 +80,7 @@ object Planner {
             Preset.WHATSAPP_64 -> whatsapp(src, preset, ceiling = 3_500_000)
             Preset.P720 -> p720(src)
             Preset.OPTIMAL -> optimal(src, optimalCodec)
+            Preset.BEST -> best(src)
             Preset.AUDIO -> audio(src)
         }
     }
@@ -134,6 +142,26 @@ object Planner {
         val wanted = base * load(src, src.shortSide, src.fps, basePixels = 1920.0 * 1080)
         val video = min(wanted, matchSource(src, src.shortSide, src.fps, codec).toDouble()).toInt()
         return ok(src, Preset.OPTIMAL, codec, video, null)
+    }
+
+    /**
+     * x265, sabit kalite (CRF 22): her sahne gerektiği kadar veri alır. Bit hızı yalnızca üst sınırdır;
+     * çok gürültülü videoda bile dosyanın orijinalden küçük çıkmasını sağlar.
+     */
+    private fun best(src: SourceInfo): PlanResult {
+        noVideo(src)?.let { return it }
+        if (src.dolbyOnlyColors) return PlanResult.Impossible("Dolby Vision filmlerde kullanılamıyor")
+        val cap = matchSource(src, src.shortSide, src.fps, Codec.HEVC)
+        val audio = if (src.hasAudio) src.audioBitrate.takeIf { it > 0 } ?: 192_000 else 0
+        // 1080p üstünde "slow" telefonda saatler sürer; "medium" kalite farkı küçük, süresi yarısından az.
+        val large = src.width.toLong() * src.height > 1920L * 1088
+        return PlanResult.Ok(
+            Plan(
+                Preset.BEST, Codec.HEVC, cap, null, null, null,
+                estimatedBytes = ((cap.toLong() + audio) * src.seconds / 8 + cap / 8).toLong(),
+                crf = 22, x265Speed = if (large) "medium" else "slow",
+            )
+        )
     }
 
     private fun audio(src: SourceInfo): PlanResult {

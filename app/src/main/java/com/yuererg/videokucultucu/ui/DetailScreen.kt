@@ -140,6 +140,11 @@ private fun OptionList(options: Options, onStart: (SourceInfo, Plan) -> Unit) {
             options.plans.getValue(Preset.OPTIMAL), src, start,
         )
         Option(
+            R.drawable.ic_best, "En iyi sıkıştırma",
+            "x265 ile en iyi kalite/boyut. Çok yavaştır, telefonu şarja tak",
+            options.plans.getValue(Preset.BEST), src, start,
+        )
+        Option(
             R.drawable.ic_audio, "Sadece sesi çıkar",
             "Müzik klasörüne M4A olarak kaydeder",
             options.plans.getValue(Preset.AUDIO), src, start,
@@ -189,7 +194,8 @@ private fun OptionContent(icon: Int, title: String, body: String, estimate: Pair
             val (plan, src) = estimate
             Spacer(Modifier.width(10.dp))
             Column(horizontalAlignment = Alignment.End) {
-                Text("≈ ${formatSize(plan.estimatedBytes)}", style = MaterialTheme.typography.titleSmall)
+                val sign = if (plan.crf != null) "≤" else "≈"
+                Text("$sign ${formatSize(plan.estimatedBytes)}", style = MaterialTheme.typography.titleSmall)
                 saving(plan, src)?.let {
                     Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 }
@@ -201,7 +207,7 @@ private fun OptionContent(icon: Int, title: String, body: String, estimate: Pair
 private fun saving(plan: Plan, src: SourceInfo): String? {
     if (plan.preset == Preset.AUDIO) return null
     val percent = 100 - plan.estimatedBytes * 100 / src.sizeBytes.coerceAtLeast(1)
-    return if (percent > 0) "%$percent daha küçük" else null
+    return if (percent > 0) (if (plan.crf != null) "en az %$percent küçük" else "%$percent daha küçük") else null
 }
 
 @Composable

@@ -43,6 +43,7 @@ object Probe {
         var videoTrackBitrate = 0
         var fps = 0f
         var hdr = false
+        var dolbyOnly = false
         val extractor = MediaExtractor()
         try {
             extractor.setDataSource(context, uri, null)
@@ -54,6 +55,8 @@ object Probe {
                     fps = f.number(MediaFormat.KEY_FRAME_RATE)
                     videoTrackBitrate = f.number(MediaFormat.KEY_BIT_RATE).toInt()
                     val transfer = f.number(MediaFormat.KEY_COLOR_TRANSFER).toInt()
+                    dolbyOnly = mime == MediaFormat.MIMETYPE_VIDEO_DOLBY_VISION &&
+                        f.number(MediaFormat.KEY_PROFILE).toInt() == MediaCodecInfo.CodecProfileLevel.DolbyVisionProfileDvheStn
                     hdr = transfer == MediaFormat.COLOR_TRANSFER_HLG || transfer == MediaFormat.COLOR_TRANSFER_ST2084
                 } else if (mime.startsWith("audio/") && audioMime == null) {
                     audioMime = mime
@@ -73,7 +76,7 @@ object Probe {
         }.coerceIn(50_000L, 400_000_000L).toInt()
 
         return SourceInfo(
-            size, durationMs, width, height, fps, videoMime, videoBitrate, audioMime, audioBitrate, hdr,
+            size, durationMs, width, height, fps, videoMime, videoBitrate, audioMime, audioBitrate, hdr, dolbyOnly,
         ).also { Log.i(TAG, "$it") }
     }
 

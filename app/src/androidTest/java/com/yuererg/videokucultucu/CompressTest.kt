@@ -10,6 +10,7 @@ import com.yuererg.videokucultucu.core.PlanResult
 import com.yuererg.videokucultucu.core.Planner
 import com.yuererg.videokucultucu.core.Preset
 import com.yuererg.videokucultucu.core.Probe
+import com.yuererg.videokucultucu.core.X265
 import com.yuererg.videokucultucu.data.Video
 import com.yuererg.videokucultucu.data.VideoRepository
 import kotlinx.coroutines.runBlocking
@@ -65,7 +66,8 @@ class CompressTest {
         val out = File(context.cacheDir, "test.mp4")
         val started = System.currentTimeMillis()
         val taken = 1_600_000_000_000L
-        Compressor(context).run(video.uri, src, plan, out, taken) { _, _ -> }
+        if (plan.crf != null) X265(context).run(video.copy(takenAtMs = taken), src, plan, out) { }
+        else Compressor(context).run(video.uri, src, plan, out, taken) { _, _ -> }
         val o = Probe.read(context, Uri.fromFile(out))
         Log.i(
             "SONUC", "${video.name} | $preset | ${src.width}x${src.height}@${src.fps} ${src.videoMime} ${src.sizeBytes} -> " +
@@ -80,6 +82,7 @@ class CompressTest {
             return@runBlocking
         }
         assertEquals(plan.codec!!.mime, o.videoMime)
+        if (plan.crf != null) assertEquals("HDR korunmalı", src.isHdr, o.isHdr)
         assertEquals("yön korunmalı", src.width > src.height, o.width > o.height)
         val side = plan.shortSide ?: src.shortSide
         assertTrue("kısa kenar $side beklenirken ${o.shortSide}", abs(min(o.width, o.height) - side) <= 8)

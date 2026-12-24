@@ -5,6 +5,9 @@ on:
     branches: [ gelistirme ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -60,3 +63,13 @@ jobs:
         with:
           name: sonuc-${{ matrix.api }}
           path: sonuc
+
+      - name: Sonucu test-sonuc-${{ matrix.api }} dalına yaz
+        if: always()
+        run: |
+          rm -rf /tmp/s && cp -r sonuc /tmp/s && cd /tmp/s
+          git init -q -b "test-sonuc-${{ matrix.api }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -qm "Test sonucu ${{ github.run_id }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD

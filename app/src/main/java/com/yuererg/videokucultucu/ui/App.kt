@@ -57,6 +57,8 @@ import com.yuererg.videokucultucu.R
 import com.yuererg.videokucultucu.Screen
 import com.yuererg.videokucultucu.core.JobState
 import com.yuererg.videokucultucu.core.Jobs
+import com.yuererg.videokucultucu.data.Shares
+import com.yuererg.videokucultucu.data.mediaKey
 
 enum class Access { NONE, PARTIAL, FULL }
 
@@ -113,6 +115,17 @@ fun App(model: AppViewModel) {
         if (access != Access.NONE) model.refresh()
         onPauseOrDispose { }
     }
+    // Paylaşım ekranından dönünce, bir uygulama seçildiyse sıkıştırılmış videonun silinmesi sorulur.
+    val shareVersion by Shares.version.collectAsStateWithLifecycle()
+    val askDelete = rememberDeleteCompressed(model::refresh)
+    LifecycleResumeEffect(shareVersion) {
+        val keys = Shares.takeQuestion(context)
+        val items = model.outputs.filter { it.isShare && it.uri.mediaKey in keys }
+        if (items.isNotEmpty()) askDelete(items)
+        onPauseOrDispose { }
+    }
+    model.message?.let { text -> MessageDialog(text) { model.message = null } }
+
     val doneCount = jobs.count { it.state is JobState.Done }
     LaunchedEffect(doneCount) { if (doneCount > 0 && access != Access.NONE) model.refresh() }
 
@@ -136,7 +149,7 @@ fun App(model: AppViewModel) {
                 Screen.Home -> HomeScreen(model, listState, historyState, jobs, access == Access.PARTIAL, ask)
                 is Screen.Detail -> DetailScreen(model, screen.video)
                 Screen.JobList -> JobsScreen(model, jobs)
-                is Screen.Player -> PlayerScreen(screen.uri, screen.title, model::back)
+                is Screen.Player -> PlayerScreen(screen.uris, screen.title, model::back)
             }
         }
     }

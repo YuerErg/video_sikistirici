@@ -50,9 +50,9 @@ class PlayerHolder(val player: ExoPlayer) {
 
 /** Oynatıcı ekranla birlikte açılır ve kapanır; uygulama arkaya geçince duraklar. */
 @Composable
-fun rememberPlayer(uri: Uri, autoPlay: Boolean): PlayerHolder {
+fun rememberPlayer(uris: List<Uri>, autoPlay: Boolean): PlayerHolder {
     val context = LocalContext.current
-    val holder = remember(uri) {
+    val holder = remember(uris) {
         PlayerHolder(
             ExoPlayer.Builder(context)
                 .setAudioAttributes(
@@ -68,7 +68,7 @@ fun rememberPlayer(uri: Uri, autoPlay: Boolean): PlayerHolder {
                     if (size.width > 0) landscape = size.width * size.pixelWidthHeightRatio >= size.height
                 }
             })
-            player.setMediaItem(MediaItem.fromUri(uri))
+            player.setMediaItems(uris.map(MediaItem::fromUri))
             player.playWhenReady = autoPlay
             player.prepare()
         }
@@ -85,8 +85,9 @@ fun VideoSurface(holder: PlayerHolder, fullscreen: Boolean?, onFullscreen: (Bool
             factory = { LayoutInflater.from(it).inflate(R.layout.player, null) as PlayerView },
             update = { view ->
                 view.player = holder.player
-                view.setShowNextButton(false)
-                view.setShowPreviousButton(false)
+                val parts = holder.player.mediaItemCount > 1
+                view.setShowNextButton(parts)
+                view.setShowPreviousButton(parts)
                 if (fullscreen != null) {
                     view.setFullscreenButtonClickListener { onFullscreen(it) }
                     view.setFullscreenButtonState(fullscreen)
@@ -119,10 +120,10 @@ fun FullscreenMode(landscape: Boolean) {
     }
 }
 
-/** Biten dosyayı oynatır (ses dosyaları dahil). */
+/** Biten dosyayı oynatır (ses dosyaları dahil); parçalar arka arkaya oynar. */
 @Composable
-fun PlayerScreen(uri: Uri, title: String, onBack: () -> Unit) {
-    val holder = rememberPlayer(uri, autoPlay = true)
+fun PlayerScreen(uris: List<Uri>, title: String, onBack: () -> Unit) {
+    val holder = rememberPlayer(uris, autoPlay = true)
     var fullscreen by rememberSaveable { mutableStateOf(false) }
     BackHandler(fullscreen) { fullscreen = false }
     if (fullscreen) FullscreenMode(holder.landscape)

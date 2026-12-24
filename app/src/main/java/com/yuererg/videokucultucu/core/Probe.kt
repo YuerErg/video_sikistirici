@@ -9,7 +9,6 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.util.Log
-import kotlin.math.max
 import kotlin.math.min
 
 object Probe {
@@ -80,36 +79,19 @@ object Probe {
         ).also { Log.i(TAG, "$it") }
     }
 
+    /** Telefonun donanımı HDR'yi koruyarak kodlayabiliyor mu? */
+    fun canEncodeHdr(): Boolean = Build.VERSION.SDK_INT >= 33 &&
+        MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { c ->
+            c.isEncoder && !c.isAlias && c.supportedTypes.any { it.equals(MediaFormat.MIMETYPE_VIDEO_HEVC, ignoreCase = true) } &&
+                c.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_HEVC)
+                    .isFeatureSupported(MediaCodecInfo.CodecCapabilities.FEATURE_HdrEditing)
+        }
+
+    /** Paylaşım videosu HDR kalabilir mi? */
+    fun keepsHdr(src: SourceInfo) = src.isHdr && !src.dolbyOnlyColors && canEncodeHdr()
+
     private fun MediaFormat.number(key: String): Float {
         if (!containsKey(key)) return 0f
         return runCatching { getInteger(key).toFloat() }.getOrElse { runCatching { getFloat(key) }.getOrDefault(0f) }
     }
-
-    /**
-     * "Kalite kayıpsız" için kodlayıcı: donanım HEVC varsa HEVC. Yalnızca yazılımsal HEVC
-     * olan telefonda H.264 donanımı tercih edilir, yoksa işlem saatler sürebilir.
-     */
-    fun optimalCodec(src: SourceInfo): Codec {
-        val hevc = encoders(Codec.HEVC, src)
-        val avc = encoders(Codec.AVC, src)
-        return when {
-            hevc.any(::isHardware) -> Codec.HEVC
-            avc.any(::isHardware) || hevc.isEmpty() -> Codec.AVC
-            else -> Codec.HEVC
-        }
-    }
-
-    private fun encoders(codec: Codec, src: SourceInfo): List<MediaCodecInfo> =
-        MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter { info ->
-            info.isEncoder && info.supportedTypes.any { it.equals(codec.mime, ignoreCase = true) } && runCatching {
-                val caps = info.getCapabilitiesForType(codec.mime).videoCapabilities
-                val long = max(src.width, src.height) and 1.inv()
-                val short = min(src.width, src.height) and 1.inv()
-                caps.isSizeSupported(long, short) || caps.isSizeSupported(short, long)
-            }.getOrDefault(false)
-        }
-
-    private fun isHardware(info: MediaCodecInfo) =
-        if (Build.VERSION.SDK_INT >= 29) info.isHardwareAccelerated
-        else !info.name.startsWith("OMX.google.") && !info.name.startsWith("c2.android.")
 }

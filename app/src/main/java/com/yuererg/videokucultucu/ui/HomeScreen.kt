@@ -26,20 +26,26 @@ fun HomeScreen(
     model: AppViewModel, libraryState: LazyListState, historyState: LazyListState,
     jobs: List<Job>, partial: Boolean, onAskFull: () -> Unit,
 ) {
+    val selecting = model.selected.isNotEmpty()
     BackHandler(model.tab == Tab.HISTORY) { model.tab = Tab.LIBRARY }
+    BackHandler(selecting) { model.clearSelection() }
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) {
             when (model.tab) {
                 Tab.LIBRARY -> LibraryScreen(model, libraryState, partial, onAskFull)
                 Tab.HISTORY -> HistoryScreen(model, historyState)
             }
-            JobsBar(jobs, Modifier.align(Alignment.BottomCenter), model::openJobs)
+            if (!selecting) JobsBar(jobs, Modifier.align(Alignment.BottomCenter), model::openJobs)
+            SelectionBar(model, Modifier.align(Alignment.BottomCenter))
         }
         NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
             Tab.entries.forEach { tab ->
                 NavigationBarItem(
                     selected = model.tab == tab,
-                    onClick = { model.tab = tab },
+                    onClick = {
+                        if (tab != model.tab) model.clearSelection()
+                        model.tab = tab
+                    },
                     icon = {
                         Icon(
                             painterResource(if (tab == Tab.LIBRARY) R.drawable.ic_library else R.drawable.ic_compress),

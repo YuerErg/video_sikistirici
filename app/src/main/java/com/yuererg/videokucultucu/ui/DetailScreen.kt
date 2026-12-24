@@ -6,8 +6,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,30 +29,37 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yuererg.videokucultucu.AppViewModel
 import com.yuererg.videokucultucu.Options
 import com.yuererg.videokucultucu.R
+import com.yuererg.videokucultucu.core.Jobs
 import com.yuererg.videokucultucu.core.Plan
 import com.yuererg.videokucultucu.core.PlanResult
+import com.yuererg.videokucultucu.core.Planner
 import com.yuererg.videokucultucu.core.Preset
+import com.yuererg.videokucultucu.core.Probe
 import com.yuererg.videokucultucu.core.SourceInfo
 import com.yuererg.videokucultucu.core.formatDuration
 import com.yuererg.videokucultucu.core.formatResolution
 import com.yuererg.videokucultucu.core.formatSize
+import com.yuererg.videokucultucu.data.Shares
 import com.yuererg.videokucultucu.data.Video
 import kotlin.math.roundToInt
 
 @Composable
 fun DetailScreen(model: AppViewModel, video: Video) {
-    val holder = rememberPlayer(video.uri, autoPlay = false)
+    val holder = rememberPlayer(listOf(video.uri), autoPlay = false)
     var fullscreen by rememberSaveable { mutableStateOf(false) }
     BackHandler(fullscreen) { fullscreen = false }
     if (fullscreen) FullscreenMode(holder.landscape)
@@ -79,9 +88,9 @@ fun DetailScreen(model: AppViewModel, video: Video) {
                     "Bu dosya okunamadı; bozuk ya da desteklenmeyen bir biçimde olabilir.",
                     style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error,
                 )
-                else -> OptionList(result.getOrThrow()) { source, plan ->
+                else -> OptionList(video, result.getOrThrow()) { preset, plan ->
                     holder.player.pause()
-                    model.start(video, source, plan)
+                    model.start(video, result.getOrThrow().source, preset, plan)
                 }
             }
         }
@@ -106,51 +115,64 @@ private fun describe(video: Video, source: SourceInfo?): String = listOfNotNull(
 ).joinToString(" · ")
 
 @Composable
-private fun OptionList(options: Options, onStart: (SourceInfo, Plan) -> Unit) {
-    var whatsappOpen by rememberSaveable { mutableStateOf(false) }
+private fun OptionList(video: Video, options: Options, onStart: (Preset, Plan?) -> Unit) {
+    val context = LocalContext.current
     val src = options.source
-    val start = { plan: Plan -> onStart(src, plan) }
+    val jobs by Jobs.list.collectAsStateWithLifecycle()
+    val action = if (jobs.any { it.inQueue && !it.state.finished }) "Sıraya ekle" else "Başlat"
+    var bestOpen by rememberSaveable { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Surface(
-            { whatsappOpen = !whatsappOpen }, shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.surfaceContainer,
+        val ready = src.sizeBytes <= Planner.SHARE_LIMIT
+        val problem = Planner.shareProblem(src)
+        val hdr = remember(src) { if (!src.isHdr) "" else if (Probe.keepsHdr(src)) ". HDR korunur" else ". Bu telefon HDR kodlayamadığı için renkler normale çevrilir" }
+        val parts = if (ready || problem != null) 1 else Planner.shareParts(src)
+        Option(
+            R.drawable.ic_share, "Paylaşmaya Hazırla",
+            when {
+                problem != null -> problem
+                ready -> "Zaten 100 MB'ın altında. Hiç dokunulmadan paylaşılır"
+                parts > 1 -> "Uzun video: her biri 100 MB altında en az $parts parçaya bölünür$hdr"
+                else -> "100 MB altına indirir. Kaliteyi en az bozan ayarı ölçerek bulur$hdr"
+            },
+            if (problem != null) null else if (ready) formatSize(src.sizeBytes) else if (parts > 1) "$parts × 100 MB" else "≤ 100 MB",
+            enabled = problem == null,
         ) {
+            if (ready) Shares.send(context, listOf(video.uri), audio = false, remember = false) else onStart(Preset.SHARE, null)
+        }
+
+        Surface({ bestOpen = !bestOpen }, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
             Column {
-                OptionContent(R.drawable.ic_chat, "WhatsApp'a uygun", "Dosya sınırını sen seç: 100 MB ya da 64 MB", null)
-                AnimatedVisibility(whatsappOpen) {
+                OptionContent(
+                    R.drawable.ic_best, "En iyi sıkıştırma",
+                    "En yüksek kalite, en küçük dosya. Çok uzun sürer, ekran kapalıyken de devam eder", null,
+                )
+                AnimatedVisibility(bestOpen) {
                     Row(
-                        Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                        Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        LimitButton("100 MB altı", options.plans.getValue(Preset.WHATSAPP_100), src, start, Modifier.weight(1f))
-                        LimitButton("64 MB altı", options.plans.getValue(Preset.WHATSAPP_64), src, start, Modifier.weight(1f))
+                        BestButton("1080p", options.plans.getValue(Preset.BEST_1080), src, action, Modifier.weight(1f).fillMaxHeight()) { onStart(Preset.BEST_1080, it) }
+                        BestButton("Kaynak", options.plans.getValue(Preset.BEST), src, action, Modifier.weight(1f).fillMaxHeight()) { onStart(Preset.BEST, it) }
                     }
                 }
             }
         }
-        Option(
-            R.drawable.ic_hd, "720p",
-            if (src.shortSide > 720) "Çözünürlüğü 720p'ye indirir" else "Video zaten ${src.shortSide}p; çözünürlük aynı kalır",
-            options.plans.getValue(Preset.P720), src, start,
-        )
-        Option(
-            R.drawable.ic_quality, "Kalite kayıpsız",
-            "Çözünürlük aynı kalır, kalite farkı gözle seçilmez",
-            options.plans.getValue(Preset.OPTIMAL), src, start,
-        )
-        Option(
-            R.drawable.ic_best, "En iyi sıkıştırma",
-            "x265 ile en iyi kalite/boyut. Çok yavaştır, telefonu şarja tak",
-            options.plans.getValue(Preset.BEST), src, start,
-        )
+
+        val audio = options.plans.getValue(Preset.AUDIO)
+        val audioPlan = (audio as? PlanResult.Ok)?.plan
         Option(
             R.drawable.ic_audio, "Sadece sesi çıkar",
-            "Müzik klasörüne M4A olarak kaydeder",
-            options.plans.getValue(Preset.AUDIO), src, start,
-        )
+            when {
+                audio is PlanResult.Impossible -> audio.reason
+                audioPlan?.audioBitrate == null -> "Orijinal ses, hiç bozulmadan Müzik klasörüne kaydedilir"
+                else -> "Yüksek kalite M4A olarak Müzik klasörüne kaydedilir"
+            },
+            audioPlan?.let { "≈ ${formatSize(it.estimatedBytes)}" }, enabled = audioPlan != null,
+        ) { onStart(Preset.AUDIO, audioPlan) }
+
         Text(
-            "Orijinal video sen silmedikçe kalır. Boyutlar tahminidir.",
+            "Orijinal video sen silmedikçe kalır.",
             Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -158,26 +180,15 @@ private fun OptionList(options: Options, onStart: (SourceInfo, Plan) -> Unit) {
 }
 
 @Composable
-private fun Option(icon: Int, title: String, body: String, result: PlanResult, src: SourceInfo, onStart: (Plan) -> Unit) {
-    val plan = (result as? PlanResult.Ok)?.plan
+private fun Option(icon: Int, title: String, body: String, size: String?, enabled: Boolean, onClick: () -> Unit) {
     Surface(
-        { plan?.let(onStart) }, Modifier.alpha(if (plan == null) 0.55f else 1f), enabled = plan != null,
+        onClick, Modifier.alpha(if (enabled) 1f else 0.55f), enabled = enabled,
         shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer,
-    ) {
-        OptionContent(
-            icon, title,
-            when {
-                result is PlanResult.Impossible -> result.reason
-                plan?.lowGain == true && plan.preset != Preset.AUDIO -> "Bu video zaten küçük, kazanç az olur"
-                else -> body
-            },
-            plan?.let { it to src },
-        )
-    }
+    ) { OptionContent(icon, title, body, size) }
 }
 
 @Composable
-private fun OptionContent(icon: Int, title: String, body: String, estimate: Pair<Plan, SourceInfo>?) {
+private fun OptionContent(icon: Int, title: String, body: String, size: String?) {
     Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(46.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(14.dp)),
@@ -190,44 +201,34 @@ private fun OptionContent(icon: Int, title: String, body: String, estimate: Pair
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (estimate != null) {
-            val (plan, src) = estimate
+        if (size != null) {
             Spacer(Modifier.width(10.dp))
-            Column(horizontalAlignment = Alignment.End) {
-                val sign = if (plan.crf != null) "≤" else "≈"
-                Text("$sign ${formatSize(plan.estimatedBytes)}", style = MaterialTheme.typography.titleSmall)
-                saving(plan, src)?.let {
-                    Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                }
-            }
+            Text(size, style = MaterialTheme.typography.titleSmall)
         }
     }
 }
 
-private fun saving(plan: Plan, src: SourceInfo): String? {
-    if (plan.preset == Preset.AUDIO) return null
-    val percent = 100 - plan.estimatedBytes * 100 / src.sizeBytes.coerceAtLeast(1)
-    return if (percent > 0) (if (plan.crf != null) "en az %$percent küçük" else "%$percent daha küçük") else null
-}
-
+/** Sonuç sabit kalitede üretildiği için boyut önceden bilinemez; yazan değer üst sınırdır. */
 @Composable
-private fun LimitButton(label: String, result: PlanResult, src: SourceInfo, onStart: (Plan) -> Unit, modifier: Modifier) {
+private fun BestButton(label: String, result: PlanResult, src: SourceInfo, action: String, modifier: Modifier, onAdd: (Plan) -> Unit) {
     val plan = (result as? PlanResult.Ok)?.plan
     Surface(
-        { plan?.let(onStart) }, modifier.alpha(if (plan == null) 0.55f else 1f), enabled = plan != null,
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.primary,
+        { plan?.let(onAdd) }, modifier.alpha(if (plan == null) 0.45f else 1f), enabled = plan != null,
+        shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primary,
     ) {
         Column(Modifier.padding(horizontal = 10.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(label, style = MaterialTheme.typography.labelLarge)
-            Text(
-                when {
-                    result is PlanResult.Impossible -> result.reason
-                    plan!!.lowQuality -> "≈ ${formatSize(plan.estimatedBytes)}, düşük kalite"
-                    else -> "≈ ${formatSize(plan.estimatedBytes)}, ${plan.shortSide ?: src.shortSide}p"
-                },
-                style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
-            )
+            Text(label, style = MaterialTheme.typography.titleMedium)
+            when (result) {
+                is PlanResult.Impossible -> Text(result.reason, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+                is PlanResult.Ok -> {
+                    val percent = 100 - result.plan.estimatedBytes * 100 / src.sizeBytes.coerceAtLeast(1)
+                    Text(
+                        "≤ ${formatSize(result.plan.estimatedBytes)}" + if (percent > 0) "\nen az %$percent küçük" else "",
+                        style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
+                    )
+                    Text(action, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelLarge)
+                }
+            }
         }
     }
 }

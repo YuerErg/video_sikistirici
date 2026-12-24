@@ -26,6 +26,8 @@ data class Record(
     val originalSize: Long,
     val originalDurationMs: Long,
     val preset: Preset,
+    /** Aynı videodan bölünen parçalarda ortaktır; tek dosyada null. */
+    val group: String? = null,
 )
 
 /** "Küçültülenler" sekmesindeki bir dosya. Eski sürümde üretilen dosyalarda [record] yoktur. */
@@ -41,9 +43,25 @@ data class OutputItem(
     val originalExists: Boolean,
 ) {
     val key get() = (if (audio) "a" else "v") + uri.lastPathSegment
-    /** Yalnızca sesi çıkarılan videoda orijinali silmek görüntüyü kaybettirir; orada önerilmez. */
-    val canDeleteOriginal get() = !audio && record != null && originalExists
+    /** x265 çıktısı mı? Kaydı olmayan dosyada (ör. uygulama yeniden kurulduysa) adından anlaşılır. */
+    val isBest get() = !audio && (record?.preset?.isBest ?: name.contains("_eniyi"))
+    /** Paylaşım için küçültülen (ya da eski seçeneklerle yapılan) video: orijinali silinmez, paylaşıldıktan sonra kendisi silinebilir. */
+    val isShare get() = !audio && !isBest
+    val canDeleteOriginal get() = isBest && record != null && originalExists
 }
+
+/** Listede tek satır: tek dosya ya da aynı videonun parçaları. */
+data class OutputGroup(val items: List<OutputItem>) {
+    val first get() = items.first()
+    val uris get() = items.map { it.uri }
+    val sizeBytes get() = items.sumOf { it.sizeBytes }
+}
+
+/** Parçaları sırasıyla bir araya getirir; satırların sırası değişmez. */
+fun List<OutputItem>.grouped(): List<OutputGroup> =
+    groupBy { it.record?.group ?: it.key }.values.map { parts ->
+        OutputGroup(parts.sortedWith(compareBy({ it.name.length }, { it.name })))
+    }
 
 enum class DeleteCheck { READY, ORIGINAL_GONE, OUTPUT_BROKEN }
 
@@ -64,6 +82,7 @@ object History {
                     Uri.parse(o.getString("cikti")), o.getString("ciktiAd"), o.getLong("ciktiBoyut"),
                     Uri.parse(o.getString("orijinal")), o.getString("orijinalAd"), o.getLong("orijinalBoyut"),
                     o.getLong("orijinalSure"), Preset.valueOf(o.getString("secenek")),
+                    if (o.isNull("grup")) null else o.getString("grup"),
                 )
             }
         } catch (e: Exception) {
@@ -81,7 +100,7 @@ object History {
                     .put("cikti", it.output.toString()).put("ciktiAd", it.outputName).put("ciktiBoyut", it.outputSize)
                     .put("orijinal", it.original.toString()).put("orijinalAd", it.originalName)
                     .put("orijinalBoyut", it.originalSize).put("orijinalSure", it.originalDurationMs)
-                    .put("secenek", it.preset.name)
+                    .put("secenek", it.preset.name).put("grup", it.group)
             )
         }
         val f = file(context)

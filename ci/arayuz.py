@@ -51,6 +51,14 @@ def tap(pattern, seconds=20, optional=False):
     return True
 
 
+def hold(pattern):
+    at = find(pattern)
+    if not at:
+        sys.exit(f"Bulunamadı: {pattern}")
+    adb("shell", "input", "swipe", *map(str, at + at), "900")
+    time.sleep(1.5)
+
+
 def expect(pattern, seconds=20):
     if not find(pattern, seconds):
         shot("hata")
@@ -84,52 +92,106 @@ expect("uzun_4dk", 40)
 time.sleep(4)
 shot("liste")
 
-tap("yatay_1080p")
-expect("En iyi sıkıştırma")
-time.sleep(2)
+# Tek video sırayı kendiliğinden başlatır; 720p videoda 1080p düğmesi soluk olmalı.
+tap("sessiz_720p")
+expect("Paylaşmaya Hazırla")
+expect("Sadece sesi çıkar")
+tap("En iyi sıkıştırma")
+expect("Video zaten 1080p")
 shot("secenekler")
-tap("WhatsApp'a uygun")
-tap("64 MB altı")
-expect("Paylaş", 180)
-expect("Orijinali sil", 20)
-shot("bitti")
-tap("Orijinali sil")
+tap("^Kaynak$")
+tap(r"(?i)^(allow|izin ver)$", 8, optional=True)
+expect(r"^%\d+$", 40)
+shot("kendi-basladi")
+back()
+
+# Çalışan sıraya toplu ekleme
+hold("hdr_hlg")
+tap("dikey_720p60")
+expect("^2 video")
+shot("toplu-secim")
+tap("^1080p$")
+expect(r"Sıra · [23] video", 40)
+shot("sira")
+expect(r"^%\d+$", 40)
+tap("^Duraklat$")
+expect("^Devam et$")
+time.sleep(2)
+state = adb("shell", "ps -A -o S,ARGS | grep libffmpeg.so | grep -v grep").strip()
+print("duraklatılmış süreç:", state)
+assert all(l.split()[0] == "T" for l in state.splitlines() if "/sh" not in l), state
+shot("duraklatildi")
+tap("^Devam et$")
+back()
+
+# Araya giren paylaşım: sıra bekler, sonra kendiliğinden sürer.
+tap("uzun_4dk")
+tap("Paylaşmaya Hazırla")
+expect("bitince kaldığı yerden", 30)
+shot("araya-giren")
+expect("Paylaşmaya hazır", 900)
+shot("paylasim-bitti")
+expect(r"Biten orijinalleri sil \(3 video", 900)
+shot("sira-bitti")
+tap("Biten orijinalleri sil")
 time.sleep(3)
 shot("sistem-onayi")
 tap(r"(?i)^(allow|delete|move to trash)$")
-expect("Orijinal video artık telefonda yok", 20)
+time.sleep(4)
+assert not find("Biten orijinalleri sil", 3), "Orijinaller silinmedi"
 shot("silindi")
 
+# Paylaşım ekranında hangi uygulamaların çıktığı emülatöre göre değişir; bulunursa dönüşte silme sorusu denenir.
+tap("^Paylaş$")
+time.sleep(4)
+shot("paylas-ekrani")
+if tap(r"(?i)^(messages|gmail|bluetooth|drive|photos)$", 6, optional=True):
+    time.sleep(3)
+    adb("shell", "am", "start", "-n", ACTIVITY)
+    expect("Sıkıştırılmış video silinsin mi", 20)
+    shot("silme-sorusu")
+    tap("^Hayır$")
+    expect("Sıkıştırılmışı sil")
+else:
+    print("UYARI: paylaşım hedefi bulunamadı, silme sorusu denenmedi")
+    back()
 back()
-tap("sessiz_720p")
-tap("En iyi sıkıştırma")
-expect(r"^%\d+$", 40)
-shot("x265-ilerleme")
-expect("daha az", 240)
-shot("x265-bitti")
-back()
-tap("hdr_hlg")
-tap("En iyi sıkıştırma")
-expect(r"^%\d+$", 40)
-tap("İptal")
-expect("İptal edildi")
-print("kalan süreç:", adb("shell", "ps -A -o NAME,ARGS | grep libffmpeg | grep -v grep").strip() or "yok")
-back()
-tap("dikey_720p60")
+
+tap("yatay_1080p")
 tap("Sadece sesi çıkar")
 expect("Ses kaydedildi", 60)
 back()
 time.sleep(2)
 shot("liste-son")
 names = [n.get("text") for n in nodes()]
-assert not any("whatsapp64" in t or "eniyi" in t or "yatay" in t for t in names), names
+assert not any("_paylas" in t or "_eniyi" in t or "sessiz" in t for t in names), names
 tap("^Küçültülenler$")
-expect("yatay_1080p_whatsapp64")
-expect("dikey_720p60_ses")
+expect("uzun_4dk_paylas")
+expect("sessiz_720p_eniyi")
+expect("yatay_1080p_ses")
 shot("kucultulenler")
 adb("shell", "cmd", "uimode", "night", "yes")
 time.sleep(3)
 shot("kucultulenler-koyu")
+back()
+
+# Uygulama öldürülse de sıra kaybolmaz; telefon açılınca izin bildirimi gelir, iş kendiliğinden başlamaz.
+tap("yatay_1080p")
+tap("En iyi sıkıştırma")
+tap("^Kaynak$")
+expect("Sıra · 1 video")
+adb("shell", "am", "force-stop", PKG)
+adb("root")
+time.sleep(3)
+adb("wait-for-device")
+print(adb("shell", "am", "broadcast", "-a", "android.intent.action.BOOT_COMPLETED", "-f", "0x20", "-p", PKG))
+time.sleep(5)
+notes = adb("shell", "dumpsys", "notification", "--noredact")
+assert "Sırada 1 video bekliyor" in notes, "Yeniden başlatma bildirimi yok"
+assert "libffmpeg" not in adb("shell", "ps -A -o ARGS | grep -v grep"), "Sıra izinsiz başladı"
+adb("shell", "am", "start", "-n", ACTIVITY)
+expect("Sırada 1 video", 40)
+shot("sira-korundu")
 print(adb("shell", "ls", "-l", "/sdcard/Movies/VideoKucultucu", "/sdcard/Music/VideoKucultucu", "/sdcard/DCIM/Camera"))
 crash = [l for l in adb("logcat", "-d", "-b", "crash").splitlines() if PKG in l]
 if crash:

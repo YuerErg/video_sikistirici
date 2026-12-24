@@ -48,23 +48,14 @@ class Compressor(private val context: Context) {
         var current = plan
         var pass = 1
         while (true) {
-            try {
-                export(uri, src, current, output, takenAtMs) { onProgress(it.toFloat(), pass) }
-            } catch (e: ExportException) {
-                // Bazı telefonların HEVC kodlayıcısı belli videolarda açılmıyor: H.264 ile bir kez daha dene.
-                if (current.codec != Codec.HEVC || e.errorCode !in ENCODER_ERRORS) throw e
-                Log.w(TAG, "HEVC başarısız, H.264 deneniyor", e)
-                current = (Planner.plan(src, current.preset, Codec.AVC) as PlanResult.Ok).plan
-                pass++
-                continue
-            }
-            val limit = plan.preset.maxBytes ?: return
+            export(uri, src, current, output, takenAtMs) { onProgress(it.toFloat(), pass) }
+            val limit = plan.maxBytes ?: return
             val size = output.length()
             Log.i(TAG, "Deneme $pass: $size bayt, sınır $limit, bit hızı ${current.videoBitrate}")
             if (size <= limit) return
             if (pass >= MAX_PASSES) throw SizeLimitException()
             // Kodlayıcı hedefi aştı: aşma oranı kadar kısıp yeniden kodla.
-            val ratio = limit.toDouble() / size * 0.92
+            val ratio = limit.toDouble() / size * 0.95
             current = current.copy(
                 videoBitrate = (current.videoBitrate * ratio).toInt().coerceAtLeast(60_000),
                 shortSide = if (pass == 1) current.shortSide else smaller(current.shortSide ?: src.shortSide),
@@ -73,7 +64,7 @@ class Compressor(private val context: Context) {
         }
     }
 
-    private fun smaller(side: Int) = listOf(540, 480, 360, 240, 144).firstOrNull { it < side } ?: side
+    private fun smaller(side: Int) = listOf(1440, 1080, 720, 540, 480, 360, 240, 144).firstOrNull { it < side } ?: side
 
     private suspend fun export(
         uri: Uri, src: SourceInfo, plan: Plan, output: File, takenAtMs: Long, onProgress: (Int) -> Unit,
@@ -149,7 +140,14 @@ class Compressor(private val context: Context) {
             plan.maxFps?.let { add(FrameDropEffect.createDefaultFrameDropEffect(it.toFloat())) }
             plan.shortSide?.let { add(Presentation.createForShortSide(it)) }
         }
-        val item = EditedMediaItem.Builder(MediaItem.fromUri(uri))
+        val media = MediaItem.Builder().setUri(uri).apply {
+            plan.range?.let {
+                setClippingConfiguration(
+                    MediaItem.ClippingConfiguration.Builder().setStartPositionMs(it.first).setEndPositionMs(it.last).build()
+                )
+            }
+        }.build()
+        val item = EditedMediaItem.Builder(media)
             .setRemoveVideo(plan.codec == null)
             .setEffects(Effects(emptyList(), effects))
             .build()
@@ -168,10 +166,5 @@ class Compressor(private val context: Context) {
     private companion object {
         const val TAG = "Compressor"
         const val MAX_PASSES = 4
-        val ENCODER_ERRORS = setOf(
-            ExportException.ERROR_CODE_ENCODER_INIT_FAILED,
-            ExportException.ERROR_CODE_ENCODING_FAILED,
-            ExportException.ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED,
-        )
     }
 }

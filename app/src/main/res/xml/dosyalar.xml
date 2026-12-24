@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <external-path name="dahili" path="." />
+    <!-- SD kart -->
+    <root-path name="kart" path="storage/" />
+</paths>

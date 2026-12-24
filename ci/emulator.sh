@@ -22,10 +22,10 @@ for i in $(seq 1 10); do
 done | tee sonuc/galeri.txt
 gradle connectedDebugAndroidTest > sonuc/test.txt 2>&1; T=$?
 grep -E "FAILED|Error|Exception:|Tests " sonuc/test.txt | cut -c1-400 | head -40
-adb logcat -d -s SONUC X265:E Compressor:E | cut -c1-600
+adb logcat -d -s SONUC X265:E Compressor:E Ffmpeg:E ShareMaker:I | cut -c1-600
 adb uninstall com.yuererg.videosikistirici >/dev/null 2>&1
 adb logcat -c
-timeout 900 python3 ci/arayuz.py app/build/outputs/apk/release/app-release.apk sonuc; U=$?
+timeout 2400 python3 ci/arayuz.py app/build/outputs/apk/release/app-release.apk sonuc; U=$?
 [ $U = 0 ] || adb logcat -d -v time '*:W' | grep -iE "videosikistirici|AndroidRuntime|MediaProvider" | tail -60
 # Ekran görüntüleri günlüğe küçük JPEG olarak yazılır.
 for f in sonuc/*.png; do echo "@@$(basename "$f" .png) $(ffmpeg -v error -i "$f" -vf scale=400:-1 -q:v 7 -f mjpeg - | base64 -w0)"; done

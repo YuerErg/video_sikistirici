@@ -14,22 +14,30 @@ Android 8.0 ve üstü gerekir.
 
 | Seçenek | Ne yapar |
 |---|---|
-| WhatsApp'a uygun | Dosyayı 100 MB ya da 64 MB altına indirir (H.264). Çözünürlük videonun uzunluğuna göre seçilir, en fazla 720p. |
-| 720p | Kısa kenarı 720 piksele indirir (H.264). |
-| Kalite kayıpsız | Çözünürlük ve kare hızı aynı kalır, H.265 ile yeniden kodlanır. Fark gözle seçilmez ama işlem matematiksel olarak kayıpsız değildir. |
-| En iyi sıkıştırma | Çözünürlük ve kare hızı aynı kalır; FFmpeg içindeki x265 ile işlemcide, sabit kalitede (CRF 22) kodlanır. Kalite/boyut oranı en iyisidir ama diğerlerinden kat kat yavaştır. 64 bit telefon gerekir. |
-| Sadece sesi çıkar | Sesi M4A olarak kaydeder. Ses AAC ise yeniden kodlanmadan kopyalanır. |
+| Paylaşmaya Hazırla | Videoyu 100 MB altına indirir (H.264, telefonun donanımı). Kısa örnekleri birkaç çözünürlük ve kare hızında kodlayıp orijinalle karşılaştırır (SSIM), en yakın olanı kullanır. Telefon destekliyorsa HDR video HDR kalır (H.265). Çok uzun videoyu 100 MB altında parçalara böler. Zaten 100 MB altındaysa orijinali olduğu gibi paylaşır. |
+| En iyi sıkıştırma: 1080p / Kaynak | FFmpeg içindeki x265 ile işlemcide, sabit kalitede (CRF 22, slow) kodlar. Videolar sıraya girer ve hemen başlar; ekran kapalıyken de sürer. 64 bit telefon gerekir. |
+| Sadece sesi çıkar | Sesi M4A olarak kaydeder. Ses AAC ise yeniden kodlanmadan kopyalanır, değilse 256 kb/sn AAC yapılır. |
 
+## Sıra
+
+- Ana listede bir videoya basılı tutunca toplu seçim açılır. Bekleyenler sürüklenerek sıralanır.
+- Sıra çalışırken eklenen videolar sona gelir. Duraklatılmış sıraya video eklemek sırayı yeniden başlatır; yeni video yarım kalanın hemen arkasına girer.
+- Şarjda değilken pil %20'ye inince sıra durur, şarja takılınca kaldığı yerden sürer.
+- Paylaşım ya da ses işi istenince sıra o iş bitene kadar bekler.
+- Telefon yeniden başlarsa sıra kaybolmaz; devam etmek için bildirimle izin istenir, yarım kalan video baştan başlar.
+
+## Dosyalar
 - Küçültülen videolar `Movies/VideoKucultucu`, sesler `Music/VideoKucultucu` klasörüne kaydedilir.
 - Küçültülen dosyalar "Küçültülenler" sekmesinde listelenir, ana taramada gösterilmez.
-- Orijinal video kendiliğinden silinmez. İşlem bitince çıkan "Orijinali sil" düğmesi, yeni dosyanın sağlam olduğunu denetler ve onay ister; silme kalıcıdır.
+- Orijinal video kendiliğinden silinmez. "En iyi sıkıştırma" bitince tek tek ya da toplu silinebilir; önce yeni dosyanın sağlam olduğu denetlenir ve onay istenir. Silme kalıcıdır.
+- Paylaşım videolarında orijinali silme seçeneği yoktur; paylaşıldıktan sonra yalnızca sıkıştırılmış dosyanın silinmesi önerilir.
 - Yeni dosya orijinalden küçük çıkmazsa kaydedilmez.
 - Uygulamanın internet izni yoktur; videolar telefondan çıkmaz.
 
 ## Derleme
 
 - `main` dalına her gönderimde GitHub Actions APK'yı derler ve Releases bölümünde yayınlar.
-- "Emülatörde test" iş akışı elle başlatılır; Android 14 ve Android 9 emülatörlerinde gerçek videoları küçültür.
+- "Emülatörde test" iş akışı `gelistirme` dalına gönderimde çalışır; Android 14 emülatöründe gerçek videoları küçültür.
 
 `app/sideload.keystore` herkese açık bir imza anahtarıdır; yalnızca yeni sürümün eskisinin üstüne kurulabilmesi içindir. Uygulama mağazaya yüklenecekse gizli bir anahtar kullanılmalıdır.
 

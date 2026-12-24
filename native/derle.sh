@@ -62,7 +62,7 @@ PKG_CONFIG_LIBDIR=$P/lib/pkgconfig ../ffmpeg/configure \
   --ar="$TC/llvm-ar" --ranlib="$TC/llvm-ranlib" --nm="$TC/llvm-nm" --strip="$TC/llvm-strip" \
   --pkg-config=pkg-config --enable-gpl --enable-libx265 \
   --disable-autodetect --enable-zlib --disable-doc --disable-debug --disable-programs --enable-ffmpeg \
-  --disable-network --disable-avdevice --disable-encoders --enable-encoder=libx265,aac \
+  --disable-network --disable-avdevice --disable-encoders --enable-encoder=libx265,aac,wrapped_avframe \
   --disable-muxers --enable-muxer=mp4,null --disable-protocols --enable-protocol=file,pipe \
   --extra-ldflags="-static -Wl,-z,max-page-size=16384" \
   || { tail -40 ffbuild/config.log; exit 1; }

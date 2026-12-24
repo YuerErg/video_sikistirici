@@ -52,7 +52,7 @@ cat > "$P/lib/pkgconfig/x265.pc" <<PC
 Name: x265
 Description: x265
 Version: $X265_TAG
-Libs: -L$P/lib -lx265 -lc++_static -lc++abi -lm
+Libs: -L$P/lib -lx265 -lc++_static -lc++abi -lm -ldl
 Cflags: -I$P/include
 PC
 

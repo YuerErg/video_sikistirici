@@ -80,6 +80,9 @@ def back():
 
 for s in ("window_animation_scale", "transition_animation_scale"):
     adb("shell", "settings", "put", "global", s, "0")
+# Yavaş emülatörde başka uygulamaların "yanıt vermiyor" penceresi ekranı kapatmasın.
+adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
+tap(r"^Wait$", 2, optional=True)
 print(adb("install", "-r", APK))
 adb("shell", "am", "start", "-n", ACTIVITY)
 expect("Videolara izin ver")
@@ -193,6 +196,9 @@ adb("shell", "am", "start", "-n", ACTIVITY)
 expect("Sırada 1 video", 40)
 shot("sira-korundu")
 print(adb("shell", "ls", "-l", "/sdcard/Movies/VideoKucultucu", "/sdcard/Music/VideoKucultucu", "/sdcard/DCIM/Camera"))
+anr = [l for l in adb("logcat", "-d", "-b", "events").splitlines() if "am_anr" in l and PKG in l]
+if anr:
+    sys.exit("UYGULAMA DONDU:\n" + "\n".join(anr))
 crash = [l for l in adb("logcat", "-d", "-b", "crash").splitlines() if PKG in l]
 if crash:
     sys.exit("ÇÖKME:\n" + "\n".join(crash))

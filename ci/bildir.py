@@ -20,7 +20,9 @@ failures, passed = [], []
 for path in glob.glob("app/build/outputs/androidTest-results/connected/**/*.xml", recursive=True):
     for case in ET.parse(path).getroot().iter("testcase"):
         bad = case.find("failure") if case.find("failure") is not None else case.find("error")
-        if bad is None:
+        if case.find("skipped") is not None:
+            passed.append(f"{case.get('name')} ATLANDI")
+        elif bad is None:
             passed.append(f"{case.get('name')} {case.get('time')}s")
         else:
             lines = (bad.text or bad.get("message") or "").strip().splitlines()

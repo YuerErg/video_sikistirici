@@ -3,6 +3,7 @@ package com.yuererg.videokucultucu
 import android.net.Uri
 import android.os.Build
 import android.util.Log
+import androidx.media3.transformer.ExportException
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.yuererg.videokucultucu.core.Compressor
@@ -23,6 +24,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -135,7 +137,14 @@ class CompressTest {
     @Test fun paylasimdaHdr() = runBlocking {
         val video = find("hdr")
         val src = Probe.read(context, video.uri)
-        val files = ShareMaker(context).run(video, src, ::file) { }
+        val files = try {
+            ShareMaker(context).run(video, src, ::file) { }
+        } catch (e: ExportException) {
+            // Emülatörün yazılımsal ekran kartı HDR işleyemez; gerçek telefonda denenmeli.
+            val noHdr = generateSequence<Throwable>(e) { it.cause }.any { "GL_EXT_YUV_target" in it.message.orEmpty() }
+            assumeFalse("Bu cihaz HDR işleyemiyor", noHdr)
+            throw e
+        }
         val o = Probe.read(context, Uri.fromFile(files.single()))
         Log.i("SONUC", "paylaş hdr | kodlayabilir=${Probe.canEncodeHdr()} -> hdr=${o.isHdr} ${o.videoMime} ${o.sizeBytes}")
         assertEquals(if (o.isHdr) "video/hevc" else "video/avc", o.videoMime)

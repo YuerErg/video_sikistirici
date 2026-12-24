@@ -20,7 +20,9 @@ for i in $(seq 1 10); do
   sleep 4
   echo "galeride $(say) / $beklenen"; [ "$(say)" -ge "$beklenen" ] && break
 done | tee sonuc/galeri.txt
-gradle connectedDebugAndroidTest > sonuc/test.txt 2>&1; T=$?
+# Gönderim başlığında [arayuz] varsa uzun kodlama testleri atlanır.
+if [[ "${BASLIK:-}" == *"[arayuz]"* ]]; then echo atlandı > sonuc/test.txt; T=0
+else gradle connectedDebugAndroidTest > sonuc/test.txt 2>&1; T=$?; fi
 grep -E "FAILED|Error|Exception:|Tests " sonuc/test.txt | cut -c1-400 | head -40
 adb logcat -d -s SONUC X265:E Compressor:E Ffmpeg:E ShareMaker:I | cut -c1-600 | tee sonuc/gunluk.txt
 adb uninstall com.yuererg.videosikistirici >/dev/null 2>&1

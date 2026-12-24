@@ -1,4 +1,5 @@
 """Yayınlanacak APK'yı emülatöre kurup bir kullanıcı gibi gezer, her adımda ekran görüntüsü alır."""
+import collections
 import re
 import subprocess
 import sys
@@ -9,6 +10,7 @@ APK, OUT = sys.argv[1:3]
 PKG = "com.yuererg.videosikistirici"
 ACTIVITY = f"{PKG}/com.yuererg.videokucultucu.MainActivity"
 step = 0
+last_dump = ""
 
 
 def adb(*a, binary=False):
@@ -17,14 +19,38 @@ def adb(*a, binary=False):
 
 
 def nodes():
+    global last_dump
     for _ in range(4):
         adb("shell", "rm", "-f", "/sdcard/ui.xml")
-        adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
+        last_dump = adb("shell", "uiautomator dump /sdcard/ui.xml 2>&1")
         text = adb("shell", "cat", "/sdcard/ui.xml")
         if text.startswith("<?xml"):
             return [n.attrib for n in ET.fromstring(text).iter("node")]
         time.sleep(1)
     return []
+
+
+def dur(message):
+    """Testi bitirir; ekran okunamadıysa uygulamanın o sırada ne yaptığını da yazar."""
+    shot("hata")
+    seen = nodes()
+    print("GÖRÜNENLER:", [n.get("text") for n in seen if n.get("text")])
+    if not seen:
+        print("OKUMA:", last_dump.strip()[:300])
+        events = adb("shell", "timeout 6 uiautomator events 2>&1").splitlines()
+        kinds = collections.Counter(
+            " ".join(re.findall(r"(?:EventType|ClassName|ContentChangeTypes|PackageName): [^;\]]*", l)) or l[:120] for l in events
+        )
+        print(f"OLAYLAR ({len(events)}):", *kinds.most_common(6), sep="\n  ")
+        adb("root")
+        time.sleep(3)
+        adb("wait-for-device")
+        pid = adb("shell", "pidof", PKG).strip()
+        trace = adb("shell", f"debuggerd -j {pid} 2>&1")
+        at = trace.find('"main"')
+        print("ANA İŞ PARÇACIĞI:", trace[at:at + 1500] if at >= 0 else trace[:500])
+        print("İŞLEMCİ:", *adb("shell", "top -b -n 1 -m 6").splitlines()[-6:], sep="\n  ")
+    sys.exit(message)
 
 
 def find(pattern, seconds=20):
@@ -43,9 +69,7 @@ def tap(pattern, seconds=20, optional=False):
     if not at:
         if optional:
             return False
-        shot("hata")
-        print("GÖRÜNENLER:", [n.get("text") for n in nodes() if n.get("text")])
-        sys.exit(f"Bulunamadı: {pattern}")
+        dur(f"Bulunamadı: {pattern}")
     adb("shell", "input", "tap", *map(str, at))
     time.sleep(1.5)
     return True
@@ -54,16 +78,14 @@ def tap(pattern, seconds=20, optional=False):
 def hold(pattern):
     at = find(pattern)
     if not at:
-        sys.exit(f"Bulunamadı: {pattern}")
+        dur(f"Bulunamadı: {pattern}")
     adb("shell", "input", "swipe", *map(str, at + at), "900")
     time.sleep(1.5)
 
 
 def expect(pattern, seconds=20):
     if not find(pattern, seconds):
-        shot("hata")
-        print("GÖRÜNENLER:", [n.get("text") for n in nodes() if n.get("text")])
-        sys.exit(f"Beklenen görünmedi: {pattern}")
+        dur(f"Beklenen görünmedi: {pattern}")
     print("tamam:", pattern)
 
 

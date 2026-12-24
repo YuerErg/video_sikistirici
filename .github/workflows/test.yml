@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: FFmpeg + x265 önbelleği
         id: native
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: app/src/main/jniLibs/arm64-v8a
           key: native-arm64-v8a-${{ hashFiles('native/*.sh') }}
@@ -27,6 +27,13 @@ jobs:
           native/derle.sh arm64-v8a
           native/dene.sh arm64-v8a
 
+      - name: FFmpeg + x265 sakla
+        if: steps.native.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: app/src/main/jniLibs/arm64-v8a
+          key: native-arm64-v8a-${{ hashFiles('native/*.sh') }}
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -35,7 +42,7 @@ jobs:
 
       - name: FFmpeg + x265 önbelleği
         id: native
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: app/src/main/jniLibs/x86_64
           key: native-x86_64-${{ hashFiles('native/*.sh') }}
@@ -47,6 +54,13 @@ jobs:
           sudo apt-get install -y -qq nasm ninja-build pkg-config ffmpeg qemu-user >/dev/null
           native/derle.sh x86_64
           native/dene.sh x86_64
+
+      - name: FFmpeg + x265 sakla
+        if: steps.native.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: app/src/main/jniLibs/x86_64
+          key: native-x86_64-${{ hashFiles('native/*.sh') }}
 
       - uses: actions/setup-java@v4
         with:
@@ -70,6 +84,8 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Emülatör
+        env:
+          BASLIK: ${{ github.event.head_commit.message }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34

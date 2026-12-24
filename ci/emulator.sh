@@ -3,14 +3,23 @@
 set -uo pipefail
 mkdir -p sonuc
 adb logcat -G 16M; adb logcat -c
+# Emülatör "açıldı" dedikten sonra ortak depolama hâlâ bağlanmamış olabiliyor; o sırada
+# kopyalanan dosyalar galeriye hiç eklenmiyor.
+say() { adb shell content query --uri content://media/external/video/media --projection _display_name 2>/dev/null | grep -c '^Row'; }
+beklenen=$(ls videolar | wc -l)
+for i in $(seq 1 30); do adb shell content query --uri content://media/external/video/media 2>&1 | grep -qiE '^Row|No result' && break; sleep 3; done
 adb shell mkdir -p /sdcard/DCIM/Camera
-for f in videolar/*; do adb push -q "$f" /sdcard/DCIM/Camera/; done
-API=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
 for f in videolar/*; do
-  adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/DCIM/Camera/$(basename "$f")" >/dev/null
+  adb push -q "$f" /sdcard/DCIM/Camera/
 done
-adb shell content call --method scan_volume --uri content://media --arg external_primary >/dev/null 2>&1
-sleep 8
+for i in $(seq 1 10); do
+  for f in videolar/*; do
+    adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/DCIM/Camera/$(basename "$f")" >/dev/null
+    adb shell "mv /sdcard/DCIM/Camera/$(basename "$f") /sdcard/DCIM/Camera/x_$(basename "$f") && mv /sdcard/DCIM/Camera/x_$(basename "$f") /sdcard/DCIM/Camera/$(basename "$f")"
+  done
+  sleep 4
+  echo "galeride $(say) / $beklenen"; [ "$(say)" -ge "$beklenen" ] && break
+done | tee sonuc/galeri.txt
 gradle connectedDebugAndroidTest --stacktrace > sonuc/test.txt 2>&1; T=$?
 adb logcat -d -s SONUC > sonuc/sonuclar.txt
 adb logcat -d -v time '*:W' Compressor:V Probe:V > sonuc/logcat-test.txt

@@ -4,7 +4,6 @@ import re
 import subprocess
 import sys
 import time
-import xml.etree.ElementTree as ET
 
 APK, OUT = sys.argv[1:3]
 PKG = "com.yuererg.videosikistirici"
@@ -21,14 +20,13 @@ def adb(*a, binary=False):
 def nodes():
     global last_dump
     for _ in range(4):
-        adb("shell", "rm", "-f", "/sdcard/ui.xml")
-        last_dump = adb("shell", "uiautomator dump /sdcard/ui.xml 2>&1")
-        text = adb("shell", "cat", "/sdcard/ui.xml")
-        if text.startswith("<?xml"):
-            return [n.attrib for n in ET.fromstring(text).iter("node")]
+        last_dump = adb("shell", "CLASSPATH=/system/framework/uiautomator.jar:/data/local/tmp/oku.jar app_process / Oku 2>&1")
+        lines = last_dump.replace("\r", "").splitlines()
+        if "EKRAN" in lines:
+            rows = [l.split("\t") for l in lines[lines.index("EKRAN") + 1:]]
+            return [{"text": x[0], "content-desc": x[1], "bounds": x[2]} for x in rows if len(x) == 3]
         time.sleep(1)
     return []
-
 
 def dur(message):
     """Testi bitirir; ekran okunamadıysa uygulamanın o sırada ne yaptığını da yazar."""

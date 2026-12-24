@@ -25,6 +25,11 @@ if [[ "${BASLIK:-}" == *"[arayuz]"* ]]; then echo atlandı > sonuc/test.txt; T=0
 else gradle connectedDebugAndroidTest > sonuc/test.txt 2>&1; T=$?; fi
 grep -E "FAILED|Error|Exception:|Tests " sonuc/test.txt | cut -c1-400 | head -40
 adb logcat -d -s SONUC X265:E Compressor:E Ffmpeg:E ShareMaker:I | cut -c1-600 | tee sonuc/gunluk.txt
+# Ekran okuyucu (ci/Oku.java)
+mkdir -p oku
+javac --release 11 -cp "$(ls -d "$ANDROID_HOME"/platforms/android-3* | sort -V | tail -1)/android.jar" -d oku ci/Oku.java \
+  && "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/d8" --min-api 26 --output oku/oku.jar oku/Oku.class \
+  && adb push -q oku/oku.jar /data/local/tmp/oku.jar || echo "Ekran okuyucu hazırlanamadı"
 adb uninstall com.yuererg.videosikistirici >/dev/null 2>&1
 adb logcat -c
 timeout 2400 python3 -u ci/arayuz.py app/build/outputs/apk/release/app-release.apk sonuc 2>&1 | tee sonuc/arayuz.txt; U=${PIPESTATUS[0]}
